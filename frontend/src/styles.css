@@ -381,3 +381,34 @@ input, select {
     grid-template-columns: 1fr;
   }
 }
+/* BLOQUEO TEMPORAL DE AUTENTICACIÓN */
+
+.login-lockout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: #754223;
+  background: #F5DFC4;
+  border: 1px solid #B77C48;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.login-countdown {
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: #42210F;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-lockout small {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.login-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
