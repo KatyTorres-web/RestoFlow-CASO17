@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 from .filters import MesaFilter, PlatoFilter, AtencionFilter, CocinaFilter, TurnoFilter
+from .pagination import PaginacionOpcional
 from .serializers import *
 
 def rol(user):
@@ -89,6 +90,7 @@ class CategoriaView(CatalogoBase):
 
     queryset=Categoria.objects.all().order_by('nombre'); serializer_class=CategoriaSerializer
 class PlatoView(CatalogoBase):
+    pagination_class = PaginacionOpcional
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_class = PlatoFilter
     search_fields = ['nombre', 'descripcion', 'categoria__nombre']
@@ -97,6 +99,7 @@ class PlatoView(CatalogoBase):
 
     queryset=Plato.objects.select_related('categoria').all().order_by('nombre'); serializer_class=PlatoSerializer
 class AtencionView(viewsets.ReadOnlyModelViewSet):
+    pagination_class = PaginacionOpcional
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_class = AtencionFilter
     ordering_fields = ['id', 'apertura', 'mesa__numero']
@@ -276,6 +279,7 @@ class CocinaView(viewsets.ReadOnlyModelViewSet):
         if {'PENDIENTE':'PREPARACION','PREPARACION':'LISTO'}.get(d.estado)!=nuevo: raise ValidationError('Transición de estado inválida.')
         d.estado=nuevo; d.save(); return Response(DetalleSerializer(d).data)
 class TurnoView(viewsets.ReadOnlyModelViewSet):
+    pagination_class = PaginacionOpcional
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_class = TurnoFilter
     ordering_fields = ['id', 'apertura', 'cierre']
