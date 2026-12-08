@@ -156,6 +156,22 @@ export default function Mesas() {
                 <b>Total consumo</b>
                 <b>{money(a.total)}</b>
               </div>
+              {a.estado === "OCUPADA" && canOrder && a.comandas.length === 0 && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={act.busy}
+                  onClick={() =>
+                    act.run(async () => {
+                      await api.post(`atenciones/${a.id}/cancelar/`);
+                      closeComandas();
+                      mesas.refresh();
+                    })
+                  }
+                >
+                  Cancelar y liberar mesa
+                </button>
+              )}
               {a.estado === "OCUPADA" && canOrder && (
                 <button aria-expanded={menu} onClick={() => setMenu(!menu)}>
                   <Plus size={18} /> {menu ? "Ocultar catálogo" : "Agregar platos"}
