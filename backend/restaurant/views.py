@@ -102,17 +102,99 @@ class AtencionView(viewsets.ReadOnlyModelViewSet):
         if a.estado!='POR_COBRAR': raise ValidationError('Emita la precuenta primero.')
         n=validar(Division,request)['personas']; cents=int((a.total-a.pagado)*100); base,rest=divmod(cents,n)
         return Response({'importes':[str(Decimal(base+(i<rest))/100) for i in range(n)]})
-    @extend_schema(request=Cobro,responses=AtencionSerializer)
-    @action(detail=True,methods=['post'])
+    @extend_schema(
+        request=Cobro,
+        responses=ResultadoCobroSerializer,
+        summary='Registrar pago y calcular vuelto',
+        description=(
+            'Registra pagos parciales o completos. '
+            'Los pagos en efectivo pueden superar '
+            'el saldo pendiente y generar vuelto.'
+        )
+    )
+    @action(detail=True, methods=['post'])
     @transaction.atomic
-    def pagar(self,request,pk=None):
-        exigir(request.user,'Cajero'); a=self.bloqueada(); data=validar(Cobro,request)
-        if a.estado!='POR_COBRAR' or not a.turno.activo: raise ValidationError('Emita la precuenta primero.')
-        saldo=a.total-a.pagado
-        if data['monto']>saldo: raise ValidationError('El importe supera el saldo pendiente.')
-        Pago.objects.create(atencion=a,usuario=request.user,**data)
-        if data['monto']==saldo: a.estado='CERRADA'; a.save(update_fields=['estado'])
-        return Response(AtencionSerializer(a).data)
+    def pagar(self, request, pk=None):
+
+        # Verificar permisos del usuario.
+        exigir(request.user, 'Cajero')
+
+        # Bloquear la atención durante el pago.
+        a = self.bloqueada()
+
+        # Validar los datos recibidos.
+        data = validar(Cobro, request)
+
+        # Verificar el estado de la atención.
+        if (
+            a.estado != 'POR_COBRAR'
+            or not a.turno.activo
+        ):
+            raise ValidationError(
+                'Emita la precuenta primero.'
+            )
+
+        # Calcular el saldo pendiente.
+        saldo = a.total - a.pagado
+
+        if saldo <= Decimal('0.00'):
+            raise ValidationError(
+                'La atención no tiene saldo pendiente.'
+            )
+
+        monto_recibido = data['monto']
+        metodo = data['metodo']
+
+        # Los pagos electrónicos no generan vuelto.
+        if (
+            metodo != 'EFECTIVO'
+            and monto_recibido > saldo
+        ):
+            raise ValidationError(
+                'El importe supera el saldo pendiente. '
+                'Solo los pagos en efectivo permiten vuelto.'
+            )
+
+        # Determinar el importe real del pago.
+        monto_aplicado = min(
+            monto_recibido,
+            saldo
+        )
+
+        # Calcular el vuelto.
+        vuelto = monto_recibido - monto_aplicado
+
+        # Calcular el saldo después del pago.
+        saldo_restante = saldo - monto_aplicado
+
+        # Registrar únicamente el importe aplicado.
+        Pago.objects.create(
+            atencion=a,
+            usuario=request.user,
+            monto=monto_aplicado,
+            metodo=metodo
+        )
+
+        # Cerrar la atención si se pagó completamente.
+        if saldo_restante == Decimal('0.00'):
+
+            a.estado = 'CERRADA'
+
+            a.save(
+                update_fields=['estado']
+            )
+
+        # Agregar información complementaria
+        # a la respuesta de la atención.
+        a.monto_recibido = monto_recibido
+        a.monto_aplicado = monto_aplicado
+        a.vuelto = vuelto
+        a.saldo_pendiente = saldo_restante
+
+        return Response(
+            ResultadoCobroSerializer(a).data,
+            status=status.HTTP_200_OK
+        )
 class CocinaView(viewsets.ReadOnlyModelViewSet):
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cocinero')

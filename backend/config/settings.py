@@ -21,4 +21,47 @@ STATIC_ROOT=BASE_DIR/'staticfiles'
 DEFAULT_AUTO_FIELD='django.db.models.BigAutoField'
 CORS_ALLOWED_ORIGINS=os.getenv('CORS_ALLOWED_ORIGINS','http://localhost:5173,http://127.0.0.1:5173').split(',')
 REST_FRAMEWORK={'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework_simplejwt.authentication.JWTAuthentication'],'DEFAULT_PERMISSION_CLASSES':['rest_framework.permissions.IsAuthenticated'],'DEFAULT_SCHEMA_CLASS':'drf_spectacular.openapi.AutoSchema','DEFAULT_THROTTLE_CLASSES':['rest_framework.throttling.UserRateThrottle','rest_framework.throttling.AnonRateThrottle'],'DEFAULT_THROTTLE_RATES':{'user':'3000/hour','anon':'100/hour'}}
-SPECTACULAR_SETTINGS={'TITLE':'RestoFlow API','VERSION':'1.0.0'}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'RestoFlow API',
+
+    'DESCRIPTION': (
+        'API REST del sistema de comandas digitales, '
+        'cocina KDS y control de mesas para restaurantes.'
+    ),
+
+    'VERSION': '1.0.0',
+
+    'ENUM_NAME_OVERRIDES': {
+
+        # Estados de las atenciones.
+        'EstadoAtencionEnum': [
+            ('OCUPADA', 'Ocupada'),
+            ('POR_COBRAR', 'Por cobrar'),
+            ('CERRADA', 'Cerrada'),
+        ],
+
+        # Estados de los platos de una comanda.
+        'EstadoDetalleEnum': [
+            ('PENDIENTE', 'Pendiente'),
+            ('PREPARACION', 'En preparación'),
+            ('LISTO', 'Listo'),
+        ],
+
+        # Estados permitidos al actualizar el KDS.
+        'EstadoActualizacionKDSEnum': [
+            ('PREPARACION', 'PREPARACION'),
+            ('LISTO', 'LISTO'),
+        ],
+    },
+}
+
+# SEGURIDAD DE AUTENTICACIÓN
+LOGIN_MAX_ATTEMPTS = 3
+
+LOGIN_LOCKOUT_SECONDS = 60
+
+SIMPLE_JWT = {
+    'TOKEN_OBTAIN_SERIALIZER':
+        'restaurant.authentication.LoginSeguroSerializer',
+}
