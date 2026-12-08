@@ -123,7 +123,7 @@ class PagoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Pago
-        fields = '__all__'
+        exclude = ['resultado_operacion']
 
 
 # ==========================================
@@ -222,25 +222,15 @@ class Pedido(serializers.Serializer):
 # ==========================================
 
 class Cobro(serializers.Serializer):
-
     monto = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
         min_value=Decimal('0.01'),
-        help_text=(
-            'Importe recibido. Para efectivo puede '
-            'superar el saldo pendiente.'
-        )
     )
+    metodo = serializers.ChoiceField(choices=['EFECTIVO', 'TARJETA', 'YAPE', 'PLIN'])
+    operacion_id = serializers.UUIDField(required=False)
 
-    metodo = serializers.ChoiceField(
-        choices=[
-            'EFECTIVO',
-            'TARJETA',
-            'YAPE',
-            'PLIN'
-        ]
-    )
+
 # RESPUESTA DEL PAGO Y CÁLCULO DEL VUELTO
 
 class ResultadoCobroSerializer(AtencionSerializer):
