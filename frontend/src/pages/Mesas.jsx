@@ -1,11 +1,12 @@
 import { useState, useReducer, useMemo } from "react";
-import { ChefHat, Plus, Minus, Receipt, Armchair, UsersRound } from "lucide-react";
+import { ChefHat, Plus, Minus, Receipt, Armchair, UsersRound, X, Info } from "lucide-react";
 import { api, money } from "../services/api";
 import { usePolling } from "../hooks/usePolling";
 import { Status, Notice, useAction, Food } from "../components/Common";
 import { useAuth } from "../contexts/Auth";
 import RestaurantFloor from "../components/mesas/RestaurantFloor";
 import { Link } from "react-router-dom";
+
 function reducer(s, a) {
   if (a.type === "clear") return {};
   if (a.type === "note")
@@ -17,6 +18,7 @@ function reducer(s, a) {
   else delete next[a.id];
   return next;
 }
+
 export default function Mesas() {
   const { user } = useAuth(),
     mesas = usePolling("mesas/"),
@@ -60,19 +62,40 @@ export default function Mesas() {
     setCategory("");
   }
 
+  function closeComandas() {
+    setSel(null);
+    dispatch({ type: "clear" });
+    setMenu(false);
+    setCategory("");
+  }
+
   return (
-    <div className="room-layout">
+    <div className={`room-layout ${m ? "has-selection" : "no-selection"} ${menu && a?.estado === "OCUPADA" ? "menu-open" : ""}`}>
       <RestaurantFloor tables={mesas.data} selected={sel} onSelect={selectTable} busy={act.busy} />
-      <aside className="panel order" aria-label="Panel de comandas">
-          <h2><Armchair size={22} /> {m ? `Mesa ${m.numero}` : "Comandas"}</h2>
-          {m && (
-            <div className="order-meta">
-              <span><UsersRound size={16} /> Capacidad: {m.capacidad}</span>
-              <Status value={m.estado} />
-            </div>
-          )}
+      {m && (
+        <aside className="panel order" aria-label="Panel de comandas">
+          <div className="order-header">
+            <h2><Armchair size={22} /> Mesa {m.numero}</h2>
+            <button
+              type="button"
+              className="secondary icon-btn"
+              onClick={closeComandas}
+              aria-label="Cerrar ventana de comandas"
+              title="Cerrar"
+            >
+              <X size={18} />
+              <span>Cerrar</span>
+            </button>
+          </div>
+
+          <div className="order-meta">
+            <span><UsersRound size={16} /> Capacidad: {m.capacidad}</span>
+            <Status value={m.estado} />
+          </div>
+
           <Notice error={act.error || mesas.error || at.error} />
-          {m?.estado === "LIBRE" && canOrder && (
+
+          {m.estado === "LIBRE" && canOrder && (
             <>
               <label>
                 Comensales
@@ -98,9 +121,16 @@ export default function Mesas() {
               >
                 Abrir mesa
               </button>
-              <small>Debe existir un turno abierto en Caja.</small>
+              <div className="turno-callout" role="note">
+                <Info size={18} />
+                <div>
+                  <strong>Turno requerido</strong>
+                  <p>Debe existir un turno abierto en Caja antes de abrir la mesa.</p>
+                </div>
+              </div>
             </>
           )}
+
           {a && (
             <>
               <p>
@@ -152,14 +182,9 @@ export default function Mesas() {
               )}
             </>
           )}
-          {!m && (
-            <div className="order-empty">
-              <Armchair size={38} strokeWidth={1.25} aria-hidden="true" />
-              <h3>Selecciona una mesa</h3>
-              <p>Abre una mesa o consulta su consumo desde el salón.</p>
-            </div>
-          )}
-          {m?.atencion && !a && !at.error && <p role="status">Consultando consumo…</p>}
+
+          {m.atencion && !a && !at.error && <p role="status">Consultando consumo…</p>}
+
           {menu && a?.estado === "OCUPADA" && canOrder && (
             <section className="menu" aria-labelledby="menu-title">
               <h3 id="menu-title">Catálogo de platos</h3>
@@ -176,68 +201,69 @@ export default function Mesas() {
               )}
               <div className="menu-grid">
                 {available.filter((dish) => !category || dish.categoria_nombre === category).map((p) => (
-                <article className="dish" key={p.id}>
-                  <Food dish={p} />
-                  <div className="dish-info">
-                    <h4>{p.nombre}</h4>
-                    <small>{p.categoria_nombre}</small>
-                    <b>{money(p.precio)}</b>
-                  </div>
-                  <div className="quantity">
-                    <button
-                      className="secondary"
-                      aria-label={`Quitar una unidad de ${p.nombre}`}
-                      disabled={act.busy || !cart[p.id]}
-                      onClick={() => dispatch({ id: p.id, delta: -1 })}
-                    >
-                      <Minus size={16} />
-                    </button>
-                    <span>{cart[p.id]?.cantidad || 0}</span>
-                    <button aria-label={`Añadir una unidad de ${p.nombre}`} disabled={act.busy}
-                      onClick={() => dispatch({ id: p.id, delta: 1 })}>
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                  {cart[p.id] && (
-                    <input
-                      className="dish-note"
-                      aria-label={`Observaciones para ${p.nombre}`}
-                      disabled={act.busy}
-                      placeholder="Observaciones"
-                      maxLength={250}
-                      value={cart[p.id].observaciones}
-                      onChange={(e) =>
-                        dispatch({
-                          type: "note",
-                          id: p.id,
-                          value: e.target.value,
-                        })
-                      }
-                    />
-                  )}
-                </article>
-              ))}
-          </div>
-          <div className="menu-footer">
-            <Notice error={act.error} />
-            <div className="line total"><b>Nuevo pedido</b><b>{money(total)}</b></div>
-            <button
-              disabled={!items.length || act.busy}
-              onClick={() =>
-                act.run(async () => {
-                  await api.post(`atenciones/${a.id}/enviar/`, { items });
-                  dispatch({ type: "clear" });
-                  setMenu(false);
-                  reload();
-                })
-              }
-            >
-              <ChefHat size={20} /> Enviar a cocina
-            </button>
-          </div>
+                  <article className="dish" key={p.id}>
+                    <Food dish={p} />
+                    <div className="dish-info">
+                      <h4>{p.nombre}</h4>
+                      <small>{p.categoria_nombre}</small>
+                      <b>{money(p.precio)}</b>
+                    </div>
+                    <div className="quantity">
+                      <button
+                        className="secondary"
+                        aria-label={`Quitar una unidad de ${p.nombre}`}
+                        disabled={act.busy || !cart[p.id]}
+                        onClick={() => dispatch({ id: p.id, delta: -1 })}
+                      >
+                        <Minus size={16} />
+                      </button>
+                      <span>{cart[p.id]?.cantidad || 0}</span>
+                      <button aria-label={`Añadir una unidad de ${p.nombre}`} disabled={act.busy}
+                        onClick={() => dispatch({ id: p.id, delta: 1 })}>
+                        <Plus size={16} />
+                      </button>
+                    </div>
+                    {cart[p.id] && (
+                      <input
+                        className="dish-note"
+                        aria-label={`Observaciones para ${p.nombre}`}
+                        disabled={act.busy}
+                        placeholder="Observaciones"
+                        maxLength={250}
+                        value={cart[p.id].observaciones}
+                        onChange={(e) =>
+                          dispatch({
+                            type: "note",
+                            id: p.id,
+                            value: e.target.value,
+                          })
+                        }
+                      />
+                    )}
+                  </article>
+                ))}
+              </div>
+              <div className="menu-footer">
+                <Notice error={act.error} />
+                <div className="line total"><b>Nuevo pedido</b><b>{money(total)}</b></div>
+                <button
+                  disabled={!items.length || act.busy}
+                  onClick={() =>
+                    act.run(async () => {
+                      await api.post(`atenciones/${a.id}/enviar/`, { items });
+                      dispatch({ type: "clear" });
+                      setMenu(false);
+                      reload();
+                    })
+                  }
+                >
+                  <ChefHat size={20} /> Enviar a cocina
+                </button>
+              </div>
             </section>
           )}
-      </aside>
+        </aside>
+      )}
     </div>
   );
 }
