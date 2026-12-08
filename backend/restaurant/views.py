@@ -63,7 +63,7 @@ class MesaView(CatalogoBase):
     def abrir(self,request,pk=None):
         exigir(request.user,'Mesero'); data=validar(AbrirMesa,request); t=turno_activo()
         m=Mesa.objects.select_for_update().get(pk=self.get_object().pk)
-        if not m.activa or m.atenciones.exclude(estado='CERRADA').exists(): raise ValidationError('Mesa no disponible.')
+        if not m.activa or m.atenciones.filter(estado__in=Atencion.ESTADOS_ACTIVOS).exists(): raise ValidationError('Mesa no disponible.')
         if data['comensales']>m.capacidad: raise ValidationError('Excede capacidad de la mesa.')
         a=Atencion.objects.create(mesa=m,turno=t,usuario=request.user,**data)
         return Response(AtencionSerializer(a).data,status=201)
@@ -75,8 +75,28 @@ class AtencionView(viewsets.ReadOnlyModelViewSet):
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cajero')
     queryset=Atencion.objects.all().order_by('-apertura'); serializer_class=AtencionSerializer
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action == 'list':
+            return queryset.exclude(estado='CANCELADA')
+        return queryset
+
     def bloqueada(self):
         a=self.get_object(); Turno.objects.select_for_update().get(pk=a.turno_id); return Atencion.objects.select_for_update().get(pk=a.pk)
+    @extend_schema(request=None, responses={204: None}, summary='Cancelar atención sin pedidos')
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def cancelar(self, request, pk=None):
+        exigir(request.user, 'Mesero')
+        atencion = self.bloqueada()
+        if atencion.estado == 'CANCELADA':
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        if atencion.estado != 'OCUPADA' or atencion.comandas.exists() or atencion.pagos.exists():
+            raise ValidationError('Solo se puede cancelar una mesa abierta sin comandas ni pagos.')
+        atencion.estado = 'CANCELADA'
+        atencion.save(update_fields=['estado'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @extend_schema(request=Pedido,responses=AtencionSerializer)
     @action(detail=True,methods=['post'])
     @transaction.atomic
@@ -92,7 +112,7 @@ class AtencionView(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def precuenta(self,request,pk=None):
         exigir(request.user,'Mesero','Cajero'); a=self.bloqueada()
-        if a.estado=='CERRADA' or not a.total: raise ValidationError('No hay consumo activo.')
+        if a.estado not in Atencion.ESTADOS_ACTIVOS or not a.total: raise ValidationError('No hay consumo activo.')
         if Detalle.objects.filter(comanda__atencion=a).exclude(estado='LISTO').exists(): raise ValidationError('Hay platos pendientes de cocina.')
         a.estado='POR_COBRAR'; a.save(update_fields=['estado']); return Response(AtencionSerializer(a).data)
     @extend_schema(request=Division,responses=dict)
@@ -225,7 +245,7 @@ class TurnoView(viewsets.ReadOnlyModelViewSet):
     def cerrar(self,request,pk=None):
         exigir(request.user,'Cajero'); t=Turno.objects.select_for_update().get(pk=self.get_object().pk)
         if not t.activo: raise ValidationError('Turno ya cerrado.')
-        if t.atenciones.exclude(estado='CERRADA').exists(): raise ValidationError('Hay mesas sin cobrar.')
+        if t.atenciones.filter(estado__in=Atencion.ESTADOS_ACTIVOS).exists(): raise ValidationError('Hay mesas sin cobrar.')
         t.activo=False; t.cierre=timezone.now(); t.save(); return Response(resumen(t))
     @extend_schema(responses=dict)
     @action(detail=True,methods=['get'])
