@@ -1,6 +1,6 @@
 from decimal import Decimal
 from django.db import transaction, IntegrityError, connection, models
-from django.db.models import Sum, F
+from django.db.models import Sum, F, Prefetch
 from django.utils import timezone
 from django.http import JsonResponse
 from django_filters.rest_framework import DjangoFilterBackend
@@ -72,6 +72,15 @@ class MesaView(CatalogoBase):
     def retrieve(self,request,*args,**kwargs):
         exigir(request.user,'Mesero','Cajero'); return super().retrieve(request,*args,**kwargs)
     queryset=Mesa.objects.all().order_by('numero'); serializer_class=MesaSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related(
+            Prefetch(
+                'atenciones',
+                queryset=Atencion.objects.filter(estado__in=Atencion.ESTADOS_ACTIVOS),
+                to_attr='atenciones_activas',
+            )
+        )
     @extend_schema(request=AbrirMesa,responses=AtencionSerializer)
     @action(detail=True,methods=['post'])
     @transaction.atomic
@@ -117,7 +126,12 @@ class AtencionView(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         if self.action == 'list':
-            return queryset.exclude(estado='CANCELADA')
+            queryset = queryset.exclude(estado='CANCELADA')
+        if self.action in ('list', 'retrieve'):
+            queryset = queryset.select_related('mesa', 'turno', 'usuario').prefetch_related(
+                'comandas__detalles',
+                'pagos',
+            )
         return queryset
 
     def bloqueada(self):

@@ -37,9 +37,20 @@ class Atencion(models.Model):
     class Meta:
         constraints=[models.UniqueConstraint(fields=['mesa'],condition=Q(estado__in=('OCUPADA', 'POR_COBRAR')),name='una_atencion_activa')]
     @property
-    def total(self): return sum((d.precio*d.cantidad for d in Detalle.objects.filter(comanda__atencion=self)),Decimal('0.00'))
+    def total(self):
+        return sum(
+            (
+                detalle.precio * detalle.cantidad
+                for comanda in self.comandas.all()
+                for detalle in comanda.detalles.all()
+            ),
+            Decimal('0.00'),
+        )
+
     @property
-    def pagado(self): return sum((p.monto for p in Pago.objects.filter(atencion=self)),Decimal('0.00'))
+    def pagado(self):
+        return sum((pago.monto for pago in self.pagos.all()), Decimal('0.00'))
+
 class Comanda(models.Model):
     atencion=models.ForeignKey(Atencion,on_delete=models.PROTECT,related_name='comandas')
     creada=models.DateTimeField(auto_now_add=True)
