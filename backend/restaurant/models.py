@@ -58,3 +58,28 @@ class Pago(models.Model):
     metodo=models.CharField(max_length=12,choices=[(x,x.title()) for x in ['EFECTIVO','TARJETA','YAPE','PLIN']])
     fecha=models.DateTimeField(auto_now_add=True)
     usuario=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+class IntentoAutenticacion(models.Model):
+    identificador = models.CharField(
+        max_length=64,
+        unique=True
+    )
+
+    intentos_fallidos = models.PositiveIntegerField(
+        default=0
+    )
+
+    bloqueado_hasta = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    actualizado = models.DateTimeField(
+        auto_now=True
+    )
+
+    class Meta:
+        verbose_name = 'Intento de autenticación'
+        verbose_name_plural = 'Intentos de autenticación'
+
+    def __str__(self):
+        return self.identificador
