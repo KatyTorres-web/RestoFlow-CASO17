@@ -32,3 +32,45 @@ class FlujoCaso17(TestCase):
         self.client.force_authenticate(User.objects.get(username='mesero'))
         self.assertEqual(self.client.post('/api/turnos/abrir/',{'saldo_inicial':'0'},format='json').status_code,403)
         self.client.force_authenticate(None); self.assertEqual(self.client.get('/api/mesas/').status_code,401)
+
+    def test_cancelar_atencion_vacia_libera_mesa_y_permite_cerrar_turno(self):
+        self.client.force_authenticate(User.objects.get(username='admin'))
+        turno = self.client.post('/api/turnos/abrir/', {'saldo_inicial': '0.00'}, format='json').data
+        self.client.force_authenticate(User.objects.get(username='mesero'))
+        mesa = Mesa.objects.first()
+        apertura = f'/api/mesas/{mesa.pk}/abrir/'
+        atencion = self.client.post(apertura, {'comensales': 2}, format='json').data
+        url = f"/api/atenciones/{atencion['id']}/cancelar/"
+
+        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(self.client.get(f'/api/mesas/{mesa.pk}/').data['estado'], 'LIBRE')
+        self.assertEqual(Atencion.objects.get(pk=atencion['id']).estado, 'CANCELADA')
+        self.assertEqual(self.client.get('/api/atenciones/').data, [])
+        self.assertEqual(self.client.post(url).status_code, 204)
+
+        nueva = self.client.post(apertura, {'comensales': 2}, format='json')
+        self.assertEqual(nueva.status_code, 201)
+        self.assertNotEqual(nueva.data['id'], atencion['id'])
+        self.assertEqual(self.client.post(f"/api/atenciones/{nueva.data['id']}/cancelar/").status_code, 204)
+
+        self.client.force_authenticate(User.objects.get(username='admin'))
+        cierre = self.client.post(f"/api/turnos/{turno['id']}/cerrar/")
+        self.assertEqual(cierre.status_code, 200)
+        self.assertEqual(cierre.data['mesas_atendidas'], 0)
+
+    def test_cancelar_rechaza_cajero_y_protege_comandas_enviadas(self):
+        self.client.post('/api/turnos/abrir/', {'saldo_inicial': '0.00'}, format='json')
+        mesa = Mesa.objects.first()
+        plato = Plato.objects.get(nombre='Lomo saltado')
+        atencion = self.client.post(f'/api/mesas/{mesa.pk}/abrir/', {'comensales': 2}, format='json').data
+        ruta = f"/api/atenciones/{atencion['id']}/"
+
+        self.client.force_authenticate(User.objects.get(username='caja'))
+        self.assertEqual(self.client.post(ruta + 'cancelar/').status_code, 403)
+
+        self.client.force_authenticate(User.objects.get(username='mesero'))
+        pedido = self.client.post(ruta + 'enviar/', {'items': [{'plato': plato.pk, 'cantidad': 1}]}, format='json')
+        self.assertEqual(pedido.status_code, 201)
+        self.assertEqual(self.client.post(ruta + 'cancelar/').status_code, 400)
+        self.assertEqual(self.client.get(f'/api/mesas/{mesa.pk}/').data['estado'], 'OCUPADA')
+        self.assertEqual(len(self.client.get(ruta).data['comandas']), 1)

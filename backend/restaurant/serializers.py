@@ -21,15 +21,15 @@ class MesaSerializer(serializers.ModelSerializer):
     atencion = serializers.SerializerMethodField()
 
     def get_atencion(self, obj) -> int | None:
-        a = obj.atenciones.exclude(
-            estado='CERRADA'
+        a = obj.atenciones.filter(
+            estado__in=Atencion.ESTADOS_ACTIVOS
         ).first()
 
         return a.pk if a else None
 
     def get_estado(self, obj) -> str:
-        a = obj.atenciones.exclude(
-            estado='CERRADA'
+        a = obj.atenciones.filter(
+            estado__in=Atencion.ESTADOS_ACTIVOS
         ).first()
 
         return a.estado if a else 'LIBRE'
