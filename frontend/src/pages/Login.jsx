@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Lock } from "lucide-react";
+import { CircleAlert, Eye, EyeOff, Lock } from "lucide-react";
 import { Navigate } from "react-router-dom";
 
-import { Notice, useAction } from "../components/Common";
+import { useAction } from "../components/Common";
 import { PlantDecorSVG, RestaurantLogo } from "../components/mesas/RestaurantDecor";
 import { useAuth } from "../contexts/Auth";
 
@@ -27,6 +27,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [ahora, setAhora] = useState(Date.now);
+  const [loginError, setLoginError] = useState("");
   const action = useAction();
 
   const usuarioNormalizado = normalizeUsername(name);
@@ -54,11 +55,22 @@ export default function Login() {
     if (bloqueadoHasta > Date.now() || action.busy) return;
 
     setShowPassword(false);
+    setLoginError("");
     action.run(async () => {
       try {
         await login(name, password);
       } catch (error) {
-        if (error.response?.status !== 429) throw error;
+        const status = error.response?.status;
+        if (status !== 429) {
+          if (status === 401) {
+            setLoginError("Revisa tu usuario y contraseña e inténtalo de nuevo.");
+          } else if (!error.response) {
+            setLoginError("Comprueba tu conexión e inténtalo de nuevo.");
+          } else {
+            setLoginError("El acceso no se pudo completar. Inténtalo de nuevo en unos momentos.");
+          }
+          return;
+        }
 
         const retryAfter = Number(error.response.headers?.["retry-after"]);
         const espera = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 60;
@@ -95,6 +107,7 @@ export default function Login() {
             onChange={(event) => {
               setAhora(Date.now());
               setName(event.target.value);
+              setLoginError("");
             }}
           />
         </label>
@@ -107,7 +120,10 @@ export default function Login() {
             autoComplete="current-password"
             value={password}
             disabled={action.busy || bloqueado}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setLoginError("");
+            }}
           />
           <button
             className="password-toggle"
@@ -127,8 +143,14 @@ export default function Login() {
             <span className="login-countdown" aria-live="off">{contador}</span>
             <small>Demasiados intentos. Vuelve a intentarlo cuando termine la espera.</small>
           </div>
-        ) : (
-          <Notice error={action.error} />
+        ) : loginError && (
+          <div className="login-feedback" role="alert">
+            <span className="login-feedback-icon" aria-hidden="true"><CircleAlert size={18} /></span>
+            <div>
+              <strong>No pudimos iniciar sesión</strong>
+              <p>{loginError}</p>
+            </div>
+          </div>
         )}
         <button className="login-submit" type="submit" disabled={action.busy || bloqueado}>
           {bloqueado ? `Espera ${segundos} segundos` : action.busy ? "Ingresando..." : "Ingresar"}

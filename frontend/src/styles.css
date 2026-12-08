@@ -485,3 +485,28 @@ input, select {
     display: none !important;
   }
 }
+
+.login-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  margin: .8rem 0 .35rem;
+  padding: .75rem .85rem;
+  border: 1px solid #e3c49e;
+  border-radius: .75rem;
+  background: #fbecd9;
+  color: var(--chocolate);
+}
+
+.login-feedback-icon {
+  display: grid;
+  flex: 0 0 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0d6b8;
+  color: var(--cacao);
+}
+
+.login-feedback strong { font-size: .92rem; }
+.login-feedback p { margin: .15rem 0 0; color: var(--muted); font-size: .87rem; }
