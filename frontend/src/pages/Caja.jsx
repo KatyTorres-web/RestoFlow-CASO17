@@ -1,16 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { X, CheckCircle2 } from "lucide-react";
 import { usePolling } from "../hooks/usePolling";
 import { api, money } from "../services/api";
+import {
+  aCentavos, calcularPago, obtenerOperacion, prepararOperacion, completarOperacion,
+} from "../services/pagos";
 import { Notice, useAction, Status } from "../components/Common";
 import { useAuth } from "../contexts/Auth";
 
 export default function Caja() {
-  const [params, setParams] = useSearchParams(),
-    turnos = usePolling("turnos/"),
+  const [params, setParams] = useSearchParams();
+  const atencionId = params.get("atencion");
+  const turnos = usePolling("turnos/"),
     atenciones = usePolling("atenciones/"),
-    at = usePolling(params.get("atencion") ? `atenciones/${params.get("atencion")}/` : null),
+    at = usePolling(atencionId ? `atenciones/${atencionId}/` : null),
     act = useAction(),
     { user } = useAuth();
   const [initial, setInitial] = useState("0"),
@@ -19,16 +23,62 @@ export default function Caja() {
     [monto, setMonto] = useState(""),
     [metodo, setMetodo] = useState("EFECTIVO"),
     [closed, setClosed] = useState(null),
-    [ultimoPago, setUltimoPago] = useState(null);
+    [ultimoPago, setUltimoPago] = useState(null),
+    [pagoPendiente, setPagoPendiente] = useState(null);
+  const pendiente = pagoPendiente?.atencionId === atencionId ? pagoPendiente?.operacion : null;
+
+  useEffect(() => {
+    const operacion = atencionId ? obtenerOperacion(atencionId) : null;
+    setPagoPendiente(operacion ? { atencionId, operacion } : null);
+    setMonto(operacion?.monto ?? "");
+    if (operacion) setMetodo(operacion.metodo);
+    setParts([]);
+  }, [atencionId]);
   const t = turnos.data?.find((x) => x.activo),
     a = at.data,
     canCash = ["Administrador", "Cajero"].includes(user.rol);
-  const saldo = Number(a?.total || 0) - Number(a?.pagado || 0);
+  const saldo = Math.max(0, (aCentavos(a?.total ?? "0.00") - aCentavos(a?.pagado ?? "0.00")) / 100);
+  const vistaPago = calcularPago(saldo.toFixed(2), monto, metodo);
+  const pagoBloqueado = act.busy || Boolean(pendiente);
   const refresh = () => {
     turnos.refresh();
     atenciones.refresh();
     at.refresh();
   };
+
+  function cambiarMonto(valor) {
+    setMonto(valor);
+    setUltimoPago(null);
+  }
+
+  function registrarPago() {
+    if (!a || !canCash || (!pendiente && (a.estado !== "POR_COBRAR" || !vistaPago))) return;
+
+    act.run(async () => {
+      const id = a.id;
+      const operacion = prepararOperacion(id, pendiente?.monto ?? monto, pendiente?.metodo ?? metodo);
+      setPagoPendiente({ atencionId, operacion });
+
+      try {
+        const { data } = await api.post(`atenciones/${id}/pagar/`, operacion);
+        completarOperacion(id);
+        setPagoPendiente(null);
+        setUltimoPago(data);
+        setMonto("");
+        setParts([]);
+        refresh();
+      } catch (error) {
+        const status = error.response?.status;
+        if (status === 400 || (!pendiente && [401, 403].includes(status))) {
+          completarOperacion(id);
+          setPagoPendiente(null);
+          refresh();
+        }
+
+        throw error;
+      }
+    });
+  }
 
   return (
     <section className="panel operational-panel cash-panel">
@@ -135,16 +185,16 @@ export default function Caja() {
       <label>
         Atención
         <select
-          value={params.get("atencion") || ""}
+          value={atencionId || ""}
+          disabled={pagoBloqueado}
           onChange={(e) => {
+            setUltimoPago(null);
             setParams(e.target.value ? { atencion: e.target.value } : {});
-            setParts([]);
-            setMonto("");
           }}
         >
           <option value="">Selecciona una mesa</option>
           {atenciones.data
-            ?.filter((x) => x.estado !== "CERRADA" || String(x.id) === params.get("atencion"))
+            ?.filter((x) => x.estado !== "CERRADA" || String(x.id) === atencionId || (canCash && obtenerOperacion(x.id)))
             .map((x) => (
               <option key={x.id} value={x.id}>
                 Mesa {x.mesa_numero} · {x.estado}
@@ -180,16 +230,44 @@ export default function Caja() {
             <b>{money(saldo)}</b>
           </div>
 
-          {ultimoPago?.id === a.id && Number(ultimoPago.vuelto) > 0 && (
-            <div role="status">
+          {ultimoPago?.id === a.id && (
+            <div className="payment-result" role="status">
+              <h3>Pago registrado correctamente</h3>
               <div className="line">
-                <span>Efectivo recibido</span>
+                <span>Importe recibido</span>
                 <b>{money(ultimoPago.monto_recibido)}</b>
               </div>
-              <div className="line total">
-                <b>Vuelto a devolver</b>
-                <b>{money(ultimoPago.vuelto)}</b>
+              <div className="line">
+                <span>Pago aplicado</span>
+                <b>{money(ultimoPago.monto_aplicado)}</b>
               </div>
+              {Number(ultimoPago.vuelto) > 0 && (
+                <div className="change-box">
+                  <span>Vuelto a entregar</span>
+                  <strong>{money(ultimoPago.vuelto)}</strong>
+                </div>
+              )}
+              <div className="line">
+                <span>Saldo después del pago</span>
+                <b>{money(ultimoPago.saldo_pendiente)}</b>
+              </div>
+              <button className="secondary" type="button" onClick={() => setUltimoPago(null)}>
+                Aceptar
+              </button>
+            </div>
+          )}
+
+          {canCash && pendiente && (
+            <div className="payment-summary" role="status">
+              <strong>Pago pendiente de confirmar</strong>
+              <p>Reintenta la misma operación para recuperar su resultado sin registrar otro cobro.</p>
+              <div className="line">
+                <span>Importe</span>
+                <b>{money(pendiente.monto)}</b>
+              </div>
+              <button type="button" disabled={act.busy} onClick={registrarPago}>
+                {act.busy ? "Verificando..." : "Confirmar operación pendiente"}
+              </button>
             </div>
           )}
 
@@ -219,11 +297,12 @@ export default function Caja() {
                   min="1"
                   max="50"
                   value={n}
+                  disabled={pagoBloqueado}
                   onChange={(e) => setN(e.target.value)}
                 />
               </label>
               <button
-                disabled={act.busy}
+                disabled={pagoBloqueado}
                 onClick={() =>
                   act.run(async () =>
                     setParts((await api.post(`atenciones/${a.id}/dividir/`, { personas: Number(n) })).data.importes),
@@ -233,49 +312,82 @@ export default function Caja() {
                 Calcular división
               </button>
               {parts.map((p, i) => (
-                <button className="secondary" key={i} onClick={() => setMonto(p)}>
+                <button className="secondary" key={i} disabled={pagoBloqueado} onClick={() => cambiarMonto(p)}>
                   Persona {i + 1}: {money(p)}
                 </button>
               ))}
               {canCash && (
-                <>
+                <div className="payment-form">
                   <label>
-                    Importe a pagar
+                    Método de pago
+                    <select
+                      value={metodo}
+                      disabled={pagoBloqueado}
+                      onChange={(e) => {
+                        setMetodo(e.target.value);
+                        setUltimoPago(null);
+                      }}
+                    >
+                      {["EFECTIVO", "TARJETA", "YAPE", "PLIN"].map((opcion) => (
+                        <option key={opcion}>{opcion}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {metodo === "EFECTIVO" ? "Efectivo recibido" : "Importe a pagar"}
                     <input
                       type="number"
                       min="0.01"
                       step="0.01"
                       max={metodo === "EFECTIVO" ? undefined : saldo.toFixed(2)}
                       value={monto}
-                      onChange={(e) => setMonto(e.target.value)}
+                      disabled={pagoBloqueado}
+                      onChange={(e) => cambiarMonto(e.target.value)}
                     />
                   </label>
-                  <button className="secondary" onClick={() => setMonto(saldo.toFixed(2))}>
-                    Usar saldo completo
-                  </button>
-                  <label>
-                    Método
-                    <select value={metodo} onChange={(e) => setMetodo(e.target.value)}>
-                      {["EFECTIVO", "TARJETA", "YAPE", "PLIN"].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    disabled={act.busy || !monto}
-                    onClick={() =>
-                      act.run(async () => {
-                        const { data } = await api.post(`atenciones/${a.id}/pagar/`, { monto, metodo });
-                        setUltimoPago(data);
-                        setMonto("");
-                        setParts([]);
-                        refresh();
-                      })
-                    }
-                  >
-                    Registrar pago
-                  </button>
-                </>
+                  <div className="quick-cash-buttons">
+                    {metodo === "EFECTIVO" && [50, 100, 200].map((valor) => (
+                      <button
+                        type="button" className="secondary" key={valor} disabled={pagoBloqueado}
+                        onClick={() => cambiarMonto(valor.toFixed(2))}
+                      >
+                        S/ {valor}
+                      </button>
+                    ))}
+                    <button
+                      type="button" className="secondary" disabled={pagoBloqueado}
+                      onClick={() => cambiarMonto(saldo.toFixed(2))}
+                    >
+                      Exacto
+                    </button>
+                  </div>
+                  {vistaPago && !pendiente && (
+                    <div className="payment-summary">
+                      <div className="line">
+                        <span>Pago aplicado</span>
+                        <b>{money(vistaPago.aplicado)}</b>
+                      </div>
+                      {metodo === "EFECTIVO" && (
+                        <div className="change-box">
+                          <span>Vuelto a entregar</span>
+                          <strong>{money(vistaPago.vuelto)}</strong>
+                        </div>
+                      )}
+                      <div className="line">
+                        <span>Saldo restante</span>
+                        <b>{money(vistaPago.saldo)}</b>
+                      </div>
+                    </div>
+                  )}
+                  {monto && !vistaPago && !pendiente && (
+                    <Notice error="Ingrese un importe válido. Solo el efectivo permite superar el saldo." />
+                  )}
+                  {!pendiente && (
+                    <button type="button" disabled={act.busy || !vistaPago} onClick={registrarPago}>
+                      {act.busy ? "Procesando..." : "Registrar pago"}
+                    </button>
+                  )}
+                </div>
               )}
             </>
           )}
