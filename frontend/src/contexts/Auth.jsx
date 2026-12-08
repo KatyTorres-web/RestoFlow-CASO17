@@ -1,0 +1,3 @@
+import {createContext,useContext,useState} from 'react';import {api} from '../services/api';
+const Context=createContext(null);
+export function AuthProvider({children}){const [user,setUser]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('user'))}catch{return null}});async function login(username,password){const {data}=await api.post('auth/login/',{username,password});sessionStorage.setItem('access',data.access);sessionStorage.setItem('refresh',data.refresh);const p=(await api.get('auth/perfil/')).data;sessionStorage.setItem('user',JSON.stringify(p));setUser(p)}function logout(){sessionStorage.clear();setUser(null)}return <Context.Provider value={{user,login,logout}}>{children}</Context.Provider>};export const useAuth=()=>useContext(Context);
