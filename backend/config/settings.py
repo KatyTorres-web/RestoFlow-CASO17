@@ -39,6 +39,7 @@ SPECTACULAR_SETTINGS = {
             ('OCUPADA', 'Ocupada'),
             ('POR_COBRAR', 'Por cobrar'),
             ('CERRADA', 'Cerrada'),
+            ('CANCELADA', 'Cancelada'),
         ],
 
         # Estados de los platos de una comanda.
