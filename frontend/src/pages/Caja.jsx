@@ -18,7 +18,8 @@ export default function Caja() {
     [parts, setParts] = useState([]),
     [monto, setMonto] = useState(""),
     [metodo, setMetodo] = useState("EFECTIVO"),
-    [closed, setClosed] = useState(null);
+    [closed, setClosed] = useState(null),
+    [ultimoPago, setUltimoPago] = useState(null);
   const t = turnos.data?.find((x) => x.activo),
     a = at.data,
     canCash = ["Administrador", "Cajero"].includes(user.rol);
@@ -179,6 +180,19 @@ export default function Caja() {
             <b>{money(saldo)}</b>
           </div>
 
+          {ultimoPago?.id === a.id && Number(ultimoPago.vuelto) > 0 && (
+            <div role="status">
+              <div className="line">
+                <span>Efectivo recibido</span>
+                <b>{money(ultimoPago.monto_recibido)}</b>
+              </div>
+              <div className="line total">
+                <b>Vuelto a devolver</b>
+                <b>{money(ultimoPago.vuelto)}</b>
+              </div>
+            </div>
+          )}
+
           {a.estado === "OCUPADA" && (
             <button
               disabled={act.busy}
@@ -231,7 +245,7 @@ export default function Caja() {
                       type="number"
                       min="0.01"
                       step="0.01"
-                      max={saldo.toFixed(2)}
+                      max={metodo === "EFECTIVO" ? undefined : saldo.toFixed(2)}
                       value={monto}
                       onChange={(e) => setMonto(e.target.value)}
                     />
@@ -251,7 +265,8 @@ export default function Caja() {
                     disabled={act.busy || !monto}
                     onClick={() =>
                       act.run(async () => {
-                        await api.post(`atenciones/${a.id}/pagar/`, { monto, metodo });
+                        const { data } = await api.post(`atenciones/${a.id}/pagar/`, { monto, metodo });
+                        setUltimoPago(data);
                         setMonto("");
                         setParts([]);
                         refresh();
