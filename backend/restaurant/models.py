@@ -27,14 +27,15 @@ class Turno(models.Model):
     class Meta:
         constraints=[models.UniqueConstraint(fields=['activo'],condition=Q(activo=True),name='un_turno_activo')]
 class Atencion(models.Model):
+    ESTADOS_ACTIVOS = ('OCUPADA', 'POR_COBRAR')
     mesa=models.ForeignKey(Mesa,on_delete=models.PROTECT,related_name='atenciones')
     turno=models.ForeignKey(Turno,on_delete=models.PROTECT,related_name='atenciones')
     usuario=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
     comensales=models.PositiveIntegerField(default=1)
     apertura=models.DateTimeField(auto_now_add=True)
-    estado=models.CharField(max_length=12,choices=[('OCUPADA','Ocupada'),('POR_COBRAR','Por cobrar'),('CERRADA','Cerrada')],default='OCUPADA')
+    estado=models.CharField(max_length=12,choices=[('OCUPADA','Ocupada'),('POR_COBRAR','Por cobrar'),('CERRADA','Cerrada'),('CANCELADA','Cancelada')],default='OCUPADA')
     class Meta:
-        constraints=[models.UniqueConstraint(fields=['mesa'],condition=~Q(estado='CERRADA'),name='una_atencion_activa')]
+        constraints=[models.UniqueConstraint(fields=['mesa'],condition=Q(estado__in=('OCUPADA', 'POR_COBRAR')),name='una_atencion_activa')]
     @property
     def total(self): return sum((d.precio*d.cantidad for d in Detalle.objects.filter(comanda__atencion=self)),Decimal('0.00'))
     @property
