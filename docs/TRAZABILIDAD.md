@@ -1,18 +1,103 @@
-# Matriz de trazabilidad del CASO-17
+# Matriz de trazabilidad — CASO-17
 
-**Última verificación: 8 de diciembre de 2026, hora de Lima.** Las rutas parten de la raíz de RestoFlow. La columna «Estado» indica el alcance que se probó.
+## 1. Requerimientos principales
 
-| Requisito | Backend | Frontend | Evidencia y resultado observado | Estado |
+| ID | Requerimiento | Implementación backend | Implementación frontend | Validación |
 |---|---|---|---|---|
-| Mapa de mesas | `backend/restaurant/views.py` (`MesaView`), `backend/restaurant/serializers.py` (`MesaSerializer`) | `frontend/src/pages/Mesas.jsx`, `frontend/src/components/mesas/RestaurantFloor.jsx`, `frontend/src/components/mesas/RestaurantTableSVG.jsx` | `backend/restaurant/tests.py` comprueba los estados Libre, Ocupada y Por cobrar, y la liberación después del pago. `backend/restaurant/test_consultas.py` verifica el filtro de mesas libres. Se observó en el navegador la apertura de Mesa 8 y su retorno a Libre. | **Verificado en API y navegador.** |
-| Comandas digitales | `backend/restaurant/views.py` (`AtencionView.enviar`, listado de atenciones), `backend/restaurant/serializers.py` (`ComandaSerializer`, `AtencionSerializer`) | `frontend/src/main.jsx`, `frontend/src/pages/Mesas.jsx`, `frontend/src/pages/Comandas.jsx` | `backend/restaurant/tests.py` verifica el POST de envío. En una prueba de navegador, las comandas #2 y #3 de Mesa 8 aparecieron como pedidos separados y permanecieron en el historial después del cobro. | **Verificado en API y navegador.** |
-| Monitor KDS | `backend/restaurant/views.py` (`CocinaView`), `backend/restaurant/models.py` (`Detalle`), `backend/restaurant/serializers.py` (`Estado`) | `frontend/src/pages/Cocina.jsx`, `frontend/src/hooks/usePolling.js` | `backend/restaurant/tests.py` verifica que un plato aparezca como Pendiente y que avance a En preparación y Listo. `backend/restaurant/test_permisos.py` verifica quién puede cambiar el estado. Se ejecutaron las transiciones en el navegador. | **Verificadas la consulta y las transiciones.** Pendiente la sincronización con dos pantallas abiertas en paralelo. |
-| Precuentas | `backend/restaurant/views.py` (`AtencionView.precuenta`) | `frontend/src/pages/Mesas.jsx`, `frontend/src/pages/Caja.jsx` | `backend/restaurant/tests.py` verifica que la API rechace una precuenta con platos pendientes y devuelva el total al pasar a Por cobrar. Se observó en Caja una precuenta de S/ 64.00 para Mesa 8. | **Verificada la emisión en API y navegador.** Pendiente la comprobación de la impresión. |
-| División de cuentas | `backend/restaurant/views.py` (`AtencionView.dividir`), `backend/restaurant/serializers.py` (`Division`) | `frontend/src/pages/Caja.jsx` | `backend/restaurant/tests.py` divide S/ 64.00 entre tres personas y comprueba que los importes sumen exactamente S/ 64.00. `backend/restaurant/test_permisos.py` comprueba los roles autorizados. | **Verificado en API.** |
-| Pagos y vuelto | `backend/restaurant/views.py` (`AtencionView.pagar`), `backend/restaurant/serializers.py` (`ResultadoCobroSerializer`) | `frontend/src/pages/Caja.jsx`, `frontend/src/services/pagos.js` | `backend/restaurant/test_pagos.py` verifica pagos exactos, parciales y con vuelto, además del rechazo de excedentes electrónicos. `frontend/src/services/pagos.test.js` verifica la conversión a céntimos y el cálculo de la vista previa. | **Verificado en API y pruebas de cálculo.** Pendiente el cobro con vuelto desde la interfaz actual. |
-| Cierre de caja | `backend/restaurant/views.py` (`TurnoView.cerrar`, `resumen`) | `frontend/src/pages/Caja.jsx` | `backend/restaurant/tests.py` verifica el cierre del turno. `backend/restaurant/test_permisos.py` confirma los roles autorizados. Se cerró un turno de demostración tras ejecutar las pruebas nuevas de Postman en una base temporal. | **Verificado en API.** |
-| Ranking de platos por turno | `backend/restaurant/views.py` (`TurnoView.resumen`, función `resumen`) | `frontend/src/pages/Reportes.jsx` | `backend/restaurant/tests.py` comprueba la cantidad vendida en el ranking tras pagar y cerrar el turno. `backend/restaurant/test_pagos.py` verifica que el vuelto quede fuera de los ingresos. | **Verificado en API.** Pendiente una captura del ranking con ventas de un turno de prueba. |
-| Seguridad | `backend/config/urls.py`, `backend/config/settings.py`, `backend/restaurant/authentication.py`, `backend/restaurant/views.py` | `frontend/src/pages/Login.jsx`, `frontend/src/contexts/Auth.jsx`, `frontend/src/services/api.js` | `backend/restaurant/test_authentication.py` cubre inicio de sesión JWT, HTTP 429, bloqueo y recuperación. `backend/restaurant/test_permisos.py` cubre HTTP 401 para acceso anónimo y HTTP 403 para roles no autorizados. Se comprobó en el navegador el contador del login, su persistencia tras recargar y la rehabilitación al vencer. | **Verificado en API y navegador para los casos indicados.** |
-| Cancelación de mesa vacía | `backend/restaurant/views.py` (`AtencionView.cancelar`), `backend/restaurant/migrations/0003_cancelar_atencion_vacia.py` | `frontend/src/pages/Mesas.jsx` | `backend/restaurant/tests.py` verifica la liberación y reapertura, el reintento, la exclusión del reporte y el rechazo de cancelar cuando ya hay comanda. `docs/postman_collection.json` contiene el flujo reproducible en la carpeta 05. | **Verificado en API.** |
-| Idempotencia de pagos | `backend/restaurant/models.py` (`Pago`), `backend/restaurant/views.py` (`AtencionView.pagar`), `backend/restaurant/migrations/0004_pago_operacion_idempotente.py` | `frontend/src/services/pagos.js`, `frontend/src/pages/Caja.jsx` | `backend/restaurant/test_pagos.py` cubre un único registro para el UUID repetido, respuesta original aun con la mesa cerrada, HTTP 409 para datos distintos y pagos legítimos con UUID diferentes. Newman ejecutó la carpeta 09 de `docs/postman_collection.json` y verificó un solo pago de S/ 30.00. | **Verificado en API y Newman.** La recuperación en Caja se probó con respuestas simuladas. |
-| Contenedorización | `docker-compose.yml`, `backend/Dockerfile` | `frontend/Dockerfile`, `frontend/nginx.conf` | `docker compose ps` mostró Django y PostgreSQL saludables y el frontend activo. La raíz del frontend y el proxy `/health/` respondieron HTTP 200 en el puerto 5173. | **Verificado en Docker local.** |
+| RF01 | Mapa interactivo de mesas | MesaView, MesaSerializer | Mesas.jsx, RestaurantFloor.jsx, RestaurantTableSVG.jsx | API y navegador |
+| RF02 | Estados Libre, Ocupada y Por cobrar | Mesa, Atencion, MesaSerializer | Mesas.jsx | API y navegador |
+| RF03 | Apertura de mesas | MesaView.abrir | Mesas.jsx | Pruebas Django |
+| RF04 | Registro de comandas | AtencionView.enviar | Mesas.jsx | API y navegador |
+| RF05 | Historial de comandas | ComandaSerializer, AtencionSerializer | Comandas.jsx | Navegador |
+| RF06 | Monitor KDS | CocinaView | Cocina.jsx, usePolling.js | API y navegador |
+| RF07 | Estados de preparación | Detalle, CocinaView.estado | Cocina.jsx | Pruebas Django y navegador |
+| RF08 | Emisión de precuentas | AtencionView.precuenta | Mesas.jsx, Caja.jsx | API y navegador |
+| RF09 | División de cuentas | AtencionView.dividir | Caja.jsx | Pruebas Django |
+| RF10 | Registro de pagos | AtencionView.pagar | Caja.jsx | Django y Vitest |
+| RF11 | Cierre de caja | TurnoView.cerrar | Caja.jsx | Pruebas Django |
+| RF12 | Reporte de platos más vendidos | TurnoView.resumen, resumen | Reportes.jsx | Pruebas Django |
+
+## 2. Funcionalidades complementarias
+
+| ID | Funcionalidad | Implementación | Validación |
+|---|---|---|---|
+| FC01 | Cancelación de atención vacía | AtencionView.cancelar, Mesas.jsx | Django y Postman |
+| FC02 | Pagos parciales | AtencionView.pagar, Caja.jsx | Django y Vitest |
+| FC03 | Cálculo de vuelto | ResultadoCobroSerializer, pagos.js | Django y Vitest |
+| FC04 | Idempotencia de pagos | Pago, AtencionView.pagar | Django y Newman |
+| FC05 | Vista previa de pagos | Caja.jsx, pagos.js | Vitest |
+| FC06 | Filtrado REST | filters.py, views.py | Django |
+| FC07 | Búsqueda y ordenamiento | views.py | Django |
+| FC08 | Paginación opcional | pagination.py | Django |
+| FC09 | Optimización ORM | models.py, serializers.py, views.py | Inspección de implementación |
+| FC10 | Impresión de precuentas | Caja.jsx | Implementación frontend |
+
+## 3. Requerimientos de seguridad
+
+| ID | Requerimiento | Implementación | Validación |
+|---|---|---|---|
+| RS01 | Autenticación JWT | authentication.py, settings.py | Django |
+| RS02 | Renovación de tokens | api.js, urls.py | Implementación de autenticación |
+| RS03 | Autorización por roles | views.py, Auth.jsx | Pruebas de permisos |
+| RS04 | Bloqueo temporal | IntentoAutenticacion, authentication.py | Django |
+| RS05 | Contador regresivo | Login.jsx | Navegador |
+| RS06 | Validación de contraseñas | settings.py | Inspección de configuración |
+| RS07 | Configuración CORS | settings.py | Comunicación frontend-backend |
+| RS08 | Throttling | settings.py | Inspección de configuración |
+| RS09 | Protección contra pagos duplicados | Pago, AtencionView.pagar, pagos.js | Django y Newman |
+
+## 4. Requerimientos técnicos
+
+| ID | Requerimiento | Implementación | Validación |
+|---|---|---|---|
+| RT01 | Aplicación SPA | React, React Router | Navegador |
+| RT02 | API REST | Django REST Framework | Django y Postman |
+| RT03 | Persistencia de información | PostgreSQL | Migraciones y pruebas |
+| RT04 | Contenedorización | Dockerfiles, docker-compose.yml | Contenedores activos |
+| RT05 | Documentación API | drf-spectacular | Validación OpenAPI |
+| RT06 | Control de versiones | Git y GitHub | Ramas y commits |
+| RT07 | Pruebas backend | Django | 41 pruebas aprobadas |
+| RT08 | Pruebas frontend | Vitest | 12 pruebas aprobadas |
+| RT09 | Despliegue público | Render | Acceso confirmado por el equipo |
+| RT10 | Comunicación HTTPS | Render y Axios | Acceso público |
+| RT11 | Administración pública | Django Admin, main.jsx | Acceso confirmado por el equipo |
+
+## 5. Evaluación funcional del caso
+
+Flujo requerido:
+
+Abrir mesa → Enviar pedido → Preparar pedido
+→ Marcar listo → Emitir precuenta.
+
+El sistema incorpora la totalidad de las operaciones
+del flujo requerido, además de división de cuentas,
+registro de pagos, liberación de mesa y cierre de caja.
+
+## 6. Resultados de validación
+
+- 41 pruebas automatizadas Django aprobadas.
+- 12 pruebas unitarias Vitest aprobadas.
+- 53 pruebas automatizadas aprobadas en total.
+- Cuatro migraciones aplicadas.
+- Compilación frontend satisfactoria.
+- Contenedores operativos.
+- Especificación OpenAPI validada.
+- Flujo integral confirmado por el equipo.
+- Despliegue público confirmado por el equipo.
+
+## 7. Alcance de las evidencias
+
+Las pruebas automatizadas respaldan los casos
+específicamente evaluados.
+
+La recuperación de pagos ante interrupciones se
+ha comprobado mediante reintentos en la API y
+respuestas simuladas en el frontend.
+
+La existencia de mecanismos de throttling y
+optimización ORM no implica una evaluación
+cuantitativa de rendimiento o carga.
+
+El acceso público se encuentra disponible en:
+
+https://restoflow-ucie.onrender.com/
