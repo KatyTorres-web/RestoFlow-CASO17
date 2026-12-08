@@ -3,12 +3,15 @@ from django.db import transaction, IntegrityError, connection, models
 from django.db.models import Sum, F
 from django.utils import timezone
 from django.http import JsonResponse
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets, status
+from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
+from .filters import MesaFilter, PlatoFilter, AtencionFilter, CocinaFilter, TurnoFilter
 from .serializers import *
 
 def rol(user):
@@ -45,6 +48,12 @@ def health(request):
         return JsonResponse({'status':'ok','database':'ok'})
     except Exception: return JsonResponse({'status':'unavailable'},status=503)
 class CatalogoBase(viewsets.ModelViewSet):
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def perform_create(self,s): exigir(self.request.user); s.save()
     def perform_update(self,s): exigir(self.request.user); s.save()
     def perform_destroy(self,obj):
@@ -52,6 +61,11 @@ class CatalogoBase(viewsets.ModelViewSet):
         try: obj.delete()
         except IntegrityError: raise ValidationError('El registro tiene historial asociado.')
 class MesaView(CatalogoBase):
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = MesaFilter
+    ordering_fields = ['numero', 'capacidad']
+    ordering = ['numero']
+
     def list(self,request,*args,**kwargs):
         exigir(request.user,'Mesero','Cajero'); return super().list(request,*args,**kwargs)
     def retrieve(self,request,*args,**kwargs):
@@ -68,10 +82,32 @@ class MesaView(CatalogoBase):
         a=Atencion.objects.create(mesa=m,turno=t,usuario=request.user,**data)
         return Response(AtencionSerializer(a).data,status=201)
 class CategoriaView(CatalogoBase):
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ['nombre']
+    ordering_fields = ['id', 'nombre']
+    ordering = ['nombre']
+
     queryset=Categoria.objects.all().order_by('nombre'); serializer_class=CategoriaSerializer
 class PlatoView(CatalogoBase):
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = PlatoFilter
+    search_fields = ['nombre', 'descripcion', 'categoria__nombre']
+    ordering_fields = ['nombre', 'precio', 'id']
+    ordering = ['nombre']
+
     queryset=Plato.objects.select_related('categoria').all().order_by('nombre'); serializer_class=PlatoSerializer
 class AtencionView(viewsets.ReadOnlyModelViewSet):
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = AtencionFilter
+    ordering_fields = ['id', 'apertura', 'mesa__numero']
+    ordering = ['-apertura']
+
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cajero')
     queryset=Atencion.objects.all().order_by('-apertura'); serializer_class=AtencionSerializer
@@ -216,6 +252,18 @@ class AtencionView(viewsets.ReadOnlyModelViewSet):
             status=status.HTTP_200_OK
         )
 class CocinaView(viewsets.ReadOnlyModelViewSet):
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = CocinaFilter
+    search_fields = ['nombre', 'observaciones']
+    ordering_fields = ['id', 'comanda__creada', 'actualizado']
+    ordering = ['comanda__creada', 'id']
+
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cocinero')
     serializer_class=DetalleSerializer
@@ -228,6 +276,17 @@ class CocinaView(viewsets.ReadOnlyModelViewSet):
         if {'PENDIENTE':'PREPARACION','PREPARACION':'LISTO'}.get(d.estado)!=nuevo: raise ValidationError('Transición de estado inválida.')
         d.estado=nuevo; d.save(); return Response(DetalleSerializer(d).data)
 class TurnoView(viewsets.ReadOnlyModelViewSet):
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = TurnoFilter
+    ordering_fields = ['id', 'apertura', 'cierre']
+    ordering = ['-apertura']
+
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cajero')
     queryset=Turno.objects.all().order_by('-apertura'); serializer_class=TurnoSerializer
