@@ -66,3 +66,38 @@ SIMPLE_JWT = {
     'TOKEN_OBTAIN_SERIALIZER':
         'restaurant.authentication.LoginSeguroSerializer',
 }
+
+# VALIDACIÓN DE CONTRASEÑAS
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'UserAttributeSimilarityValidator'
+        ),
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'MinimumLengthValidator'
+        ),
+        'OPTIONS': {
+            'min_length': 10,
+        },
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'CommonPasswordValidator'
+        ),
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'NumericPasswordValidator'
+        ),
+    },
+]
+
+# Permitir que el frontend consulte el tiempo de bloqueo.
+CORS_EXPOSE_HEADERS = ['Retry-After']
