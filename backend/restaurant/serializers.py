@@ -20,19 +20,18 @@ class MesaSerializer(serializers.ModelSerializer):
     estado = serializers.SerializerMethodField()
     atencion = serializers.SerializerMethodField()
 
-    def get_atencion(self, obj) -> int | None:
-        a = obj.atenciones.filter(
-            estado__in=Atencion.ESTADOS_ACTIVOS
-        ).first()
+    def obtener_atencion_activa(self, obj):
+        if hasattr(obj, 'atenciones_activas'):
+            return next(iter(obj.atenciones_activas), None)
+        return obj.atenciones.filter(estado__in=Atencion.ESTADOS_ACTIVOS).first()
 
-        return a.pk if a else None
+    def get_atencion(self, obj) -> int | None:
+        atencion = self.obtener_atencion_activa(obj)
+        return atencion.pk if atencion else None
 
     def get_estado(self, obj) -> str:
-        a = obj.atenciones.filter(
-            estado__in=Atencion.ESTADOS_ACTIVOS
-        ).first()
-
-        return a.estado if a else 'LIBRE'
+        atencion = self.obtener_atencion_activa(obj)
+        return atencion.estado if atencion else 'LIBRE'
 
     class Meta:
         model = Mesa
@@ -124,7 +123,7 @@ class PagoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Pago
-        fields = '__all__'
+        exclude = ['resultado_operacion']
 
 
 # ==========================================
@@ -223,25 +222,15 @@ class Pedido(serializers.Serializer):
 # ==========================================
 
 class Cobro(serializers.Serializer):
-
     monto = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
         min_value=Decimal('0.01'),
-        help_text=(
-            'Importe recibido. Para efectivo puede '
-            'superar el saldo pendiente.'
-        )
     )
+    metodo = serializers.ChoiceField(choices=['EFECTIVO', 'TARJETA', 'YAPE', 'PLIN'])
+    operacion_id = serializers.UUIDField(required=False)
 
-    metodo = serializers.ChoiceField(
-        choices=[
-            'EFECTIVO',
-            'TARJETA',
-            'YAPE',
-            'PLIN'
-        ]
-    )
+
 # RESPUESTA DEL PAGO Y CÁLCULO DEL VUELTO
 
 class ResultadoCobroSerializer(AtencionSerializer):

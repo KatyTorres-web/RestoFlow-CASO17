@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from django.test import TestCase
 from django.contrib.auth.models import User
@@ -79,16 +80,11 @@ class PagoVueltoTests(TestCase):
             f'{self.atencion.id}/pagar/'
         )
 
-    def pagar(self, monto, metodo='EFECTIVO'):
-
-        return self.client.post(
-            self.url,
-            {
-                'monto': monto,
-                'metodo': metodo
-            },
-            format='json'
-        )
+    def pagar(self, monto, metodo='EFECTIVO', operacion_id=None):
+        datos = {'monto': monto, 'metodo': metodo}
+        if operacion_id is not None:
+            datos['operacion_id'] = str(operacion_id)
+        return self.client.post(self.url, datos, format='json')
 
     def test_pago_efectivo_con_vuelto(self):
 
@@ -217,3 +213,62 @@ class PagoVueltoTests(TestCase):
             ),
             Decimal('164.00')
         )
+
+    def test_reintento_devuelve_resultado_original_incluso_despues_de_cerrar(self):
+        operacion = uuid4()
+        original = self.pagar('30.00', operacion_id=operacion)
+        self.assertEqual(original.status_code, 200)
+        self.assertEqual(self.pagar('30.00', operacion_id=operacion).json(), original.json())
+
+        cierre = self.pagar('50.00', operacion_id=uuid4())
+        self.assertEqual(cierre.status_code, 200)
+        self.assertEqual(cierre.data['estado'], 'CERRADA')
+        self.assertEqual(cierre.data['vuelto'], '16.00')
+        self.assertEqual(self.pagar('30.00', operacion_id=operacion).json(), original.json())
+        self.assertEqual(Pago.objects.filter(atencion=self.atencion).count(), 2)
+
+    def test_reintento_del_pago_que_cerro_la_atencion_conserva_vuelto(self):
+        operacion = uuid4()
+        original = self.pagar('100.00', operacion_id=operacion)
+        self.assertEqual(original.status_code, 200)
+        self.assertEqual(original.data['vuelto'], '36.00')
+
+        repetido = self.pagar('100.00', operacion_id=operacion)
+        self.assertEqual(repetido.status_code, 200)
+        self.assertEqual(repetido.json(), original.json())
+
+        pago = Pago.objects.get(atencion=self.atencion)
+        self.assertEqual(pago.monto, Decimal('64.00'))
+        self.assertEqual(pago.monto_recibido, Decimal('100.00'))
+        detalle = self.client.get(f'/api/atenciones/{self.atencion.id}/')
+        self.assertEqual(detalle.status_code, 200)
+        self.assertNotIn('resultado_operacion', detalle.data['pagos'][0])
+
+    def test_uuid_reutilizado_con_datos_distintos_devuelve_conflicto(self):
+        operacion = uuid4()
+        self.assertEqual(self.pagar('30.00', operacion_id=operacion).status_code, 200)
+        self.assertEqual(self.pagar('31.00', operacion_id=operacion).status_code, 409)
+        self.assertEqual(self.pagar('30.00', 'YAPE', operacion).status_code, 409)
+        self.assertEqual(Pago.objects.filter(atencion=self.atencion).count(), 1)
+
+    def test_dos_pagos_del_mismo_importe_con_uuid_distintos(self):
+        for _ in range(2):
+            respuesta = self.pagar('30.00', operacion_id=uuid4())
+            self.assertEqual(respuesta.status_code, 200)
+
+        self.assertEqual(respuesta.data['saldo_pendiente'], '4.00')
+        self.assertEqual(Pago.objects.filter(atencion=self.atencion).count(), 2)
+
+    def test_pago_duplicado_no_genera_otro_registro(self):
+        datos = {
+            'monto': '30.00',
+            'metodo': 'EFECTIVO',
+            'operacion_id': str(uuid4()),
+        }
+        primera = self.client.post(self.url, datos, format='json')
+        segunda = self.client.post(self.url, datos, format='json')
+
+        self.assertEqual(primera.status_code, 200)
+        self.assertEqual(segunda.status_code, 200)
+        self.assertEqual(Pago.objects.filter(atencion=self.atencion).count(), 1)
+        self.assertEqual(self.atencion.pagado, Decimal('30.00'))

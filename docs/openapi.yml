@@ -1,0 +1,1888 @@
+openapi: 3.0.3
+info:
+  title: RestoFlow API
+  version: 1.0.0
+  description: API REST del sistema de comandas digitales, cocina KDS y control de
+    mesas para restaurantes.
+paths:
+  /api/atenciones/:
+    get:
+      operationId: atenciones_list
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - CANCELADA
+          - CERRADA
+          - OCUPADA
+          - POR_COBRAR
+        description: |-
+          * `OCUPADA` - Ocupada
+          * `POR_COBRAR` - Por cobrar
+          * `CERRADA` - Cerrada
+          * `CANCELADA` - Cancelada
+      - in: query
+        name: fecha_desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: fecha_hasta
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: mesa
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Número de página. Sin este parámetro se devuelve una lista completa.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Resultados por página. Solo se aplica con page (10 por defecto,
+          máximo 100).
+        schema:
+          type: integer
+      - in: query
+        name: turno
+        schema:
+          type: integer
+      tags:
+      - atenciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAtencionList'
+          description: ''
+  /api/atenciones/{id}/:
+    get:
+      operationId: atenciones_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este atencion.
+        required: true
+      tags:
+      - atenciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atencion'
+          description: ''
+  /api/atenciones/{id}/cancelar/:
+    post:
+      operationId: atenciones_cancelar_create
+      summary: Cancelar atención sin pedidos
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este atencion.
+        required: true
+      tags:
+      - atenciones
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/atenciones/{id}/dividir/:
+    post:
+      operationId: atenciones_dividir_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este atencion.
+        required: true
+      tags:
+      - atenciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Division'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Division'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Division'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/atenciones/{id}/enviar/:
+    post:
+      operationId: atenciones_enviar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este atencion.
+        required: true
+      tags:
+      - atenciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pedido'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Pedido'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Pedido'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atencion'
+          description: ''
+  /api/atenciones/{id}/pagar/:
+    post:
+      operationId: atenciones_pagar_create
+      description: Reutiliza operacion_id al reintentar el mismo cobro.
+      summary: Registrar pago con protección de duplicados
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este atencion.
+        required: true
+      tags:
+      - atenciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Cobro'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Cobro'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Cobro'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoCobro'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/atenciones/{id}/precuenta/:
+    post:
+      operationId: atenciones_precuenta_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este atencion.
+        required: true
+      tags:
+      - atenciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atencion'
+          description: ''
+  /api/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginSeguro'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginSeguro'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginSeguro'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSeguro'
+          description: ''
+  /api/auth/perfil/:
+    get:
+      operationId: auth_perfil_retrieve
+      description: Retorna el nombre de usuario y el rol del usuario autenticado en
+        RestoFlow.
+      summary: Consultar perfil de usuario
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+          description: ''
+  /api/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/categorias/:
+    get:
+      operationId: categorias_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      tags:
+      - categorias
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Categoria'
+          description: ''
+    post:
+      operationId: categorias_create
+      tags:
+      - categorias
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Categoria'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Categoria'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Categoria'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Categoria'
+          description: ''
+  /api/categorias/{id}/:
+    get:
+      operationId: categorias_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoria.
+        required: true
+      tags:
+      - categorias
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Categoria'
+          description: ''
+    put:
+      operationId: categorias_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoria.
+        required: true
+      tags:
+      - categorias
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Categoria'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Categoria'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Categoria'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Categoria'
+          description: ''
+    patch:
+      operationId: categorias_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoria.
+        required: true
+      tags:
+      - categorias
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoria'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoria'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoria'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Categoria'
+          description: ''
+    delete:
+      operationId: categorias_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoria.
+        required: true
+      tags:
+      - categorias
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/cocina/:
+    get:
+      operationId: cocina_list
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - LISTO
+          - PENDIENTE
+          - PREPARACION
+        description: |-
+          * `PENDIENTE` - Pendiente
+          * `PREPARACION` - En preparación
+          * `LISTO` - Listo
+      - in: query
+        name: mesa
+        schema:
+          type: number
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - in: query
+        name: plato
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      tags:
+      - cocina
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Detalle'
+          description: ''
+  /api/cocina/{id}/:
+    get:
+      operationId: cocina_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este detalle.
+        required: true
+      tags:
+      - cocina
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detalle'
+          description: ''
+  /api/cocina/{id}/estado/:
+    patch:
+      operationId: cocina_estado_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este detalle.
+        required: true
+      tags:
+      - cocina
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEstado'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEstado'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEstado'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detalle'
+          description: ''
+  /api/mesas/:
+    get:
+      operationId: mesas_list
+      parameters:
+      - in: query
+        name: activa
+        schema:
+          type: boolean
+      - in: query
+        name: capacidad
+        schema:
+          type: integer
+      - in: query
+        name: estado
+        schema:
+          type: string
+          enum:
+          - LIBRE
+          - OCUPADA
+          - POR_COBRAR
+        description: |-
+          * `LIBRE` - Libre
+          * `OCUPADA` - Ocupada
+          * `POR_COBRAR` - Por cobrar
+      - in: query
+        name: numero
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      tags:
+      - mesas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Mesa'
+          description: ''
+    post:
+      operationId: mesas_create
+      tags:
+      - mesas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Mesa'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Mesa'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Mesa'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mesa'
+          description: ''
+  /api/mesas/{id}/:
+    get:
+      operationId: mesas_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este mesa.
+        required: true
+      tags:
+      - mesas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mesa'
+          description: ''
+    put:
+      operationId: mesas_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este mesa.
+        required: true
+      tags:
+      - mesas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Mesa'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Mesa'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Mesa'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mesa'
+          description: ''
+    patch:
+      operationId: mesas_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este mesa.
+        required: true
+      tags:
+      - mesas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMesa'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMesa'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMesa'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mesa'
+          description: ''
+    delete:
+      operationId: mesas_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este mesa.
+        required: true
+      tags:
+      - mesas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/mesas/{id}/abrir/:
+    post:
+      operationId: mesas_abrir_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este mesa.
+        required: true
+      tags:
+      - mesas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbrirMesa'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AbrirMesa'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AbrirMesa'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Atencion'
+          description: ''
+  /api/platos/:
+    get:
+      operationId: platos_list
+      parameters:
+      - in: query
+        name: categoria
+        schema:
+          type: integer
+      - in: query
+        name: disponible
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Número de página. Sin este parámetro se devuelve una lista completa.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Resultados por página. Solo se aplica con page (10 por defecto,
+          máximo 100).
+        schema:
+          type: integer
+      - in: query
+        name: precio_max
+        schema:
+          type: number
+      - in: query
+        name: precio_min
+        schema:
+          type: number
+      - name: search
+        required: false
+        in: query
+        description: Un término de búsqueda.
+        schema:
+          type: string
+      tags:
+      - platos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPlatoList'
+          description: ''
+    post:
+      operationId: platos_create
+      tags:
+      - platos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Plato'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Plato'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Plato'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plato'
+          description: ''
+  /api/platos/{id}/:
+    get:
+      operationId: platos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este plato.
+        required: true
+      tags:
+      - platos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plato'
+          description: ''
+    put:
+      operationId: platos_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este plato.
+        required: true
+      tags:
+      - platos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Plato'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Plato'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Plato'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plato'
+          description: ''
+    patch:
+      operationId: platos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este plato.
+        required: true
+      tags:
+      - platos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlato'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlato'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlato'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plato'
+          description: ''
+    delete:
+      operationId: platos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este plato.
+        required: true
+      tags:
+      - platos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/turnos/:
+    get:
+      operationId: turnos_list
+      parameters:
+      - in: query
+        name: activo
+        schema:
+          type: boolean
+      - in: query
+        name: fecha
+        schema:
+          type: string
+          format: date
+      - name: ordering
+        required: false
+        in: query
+        description: Qué campo usar para ordenar los resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Número de página. Sin este parámetro se devuelve una lista completa.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Resultados por página. Solo se aplica con page (10 por defecto,
+          máximo 100).
+        schema:
+          type: integer
+      tags:
+      - turnos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTurnoList'
+          description: ''
+  /api/turnos/{id}/:
+    get:
+      operationId: turnos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este turno.
+        required: true
+      tags:
+      - turnos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turno'
+          description: ''
+  /api/turnos/{id}/cerrar/:
+    post:
+      operationId: turnos_cerrar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este turno.
+        required: true
+      tags:
+      - turnos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/turnos/{id}/resumen/:
+    get:
+      operationId: turnos_resumen_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este turno.
+        required: true
+      tags:
+      - turnos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/turnos/abrir/:
+    post:
+      operationId: turnos_abrir_create
+      tags:
+      - turnos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Apertura'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Apertura'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Apertura'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turno'
+          description: ''
+components:
+  schemas:
+    AbrirMesa:
+      type: object
+      properties:
+        comensales:
+          type: integer
+          maximum: 100
+          minimum: 1
+      required:
+      - comensales
+    Apertura:
+      type: object
+      properties:
+        saldo_inicial:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - saldo_inicial
+    Atencion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        comandas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comanda'
+          readOnly: true
+        pagos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pago'
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        pagado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        mesa_numero:
+          type: integer
+          readOnly: true
+        comensales:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        apertura:
+          type: string
+          format: date-time
+          readOnly: true
+        estado:
+          $ref: '#/components/schemas/EstadoAtencionEnum'
+        mesa:
+          type: integer
+        turno:
+          type: integer
+        usuario:
+          type: integer
+      required:
+      - apertura
+      - comandas
+      - id
+      - mesa
+      - mesa_numero
+      - pagado
+      - pagos
+      - total
+      - turno
+      - usuario
+    Categoria:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 80
+      required:
+      - id
+      - nombre
+    Cobro:
+      type: object
+      properties:
+        monto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        metodo:
+          $ref: '#/components/schemas/CobroMetodoEnum'
+        operacion_id:
+          type: string
+          format: uuid
+      required:
+      - metodo
+      - monto
+    CobroMetodoEnum:
+      enum:
+      - EFECTIVO
+      - TARJETA
+      - YAPE
+      - PLIN
+      type: string
+      description: |-
+        * `EFECTIVO` - EFECTIVO
+        * `TARJETA` - TARJETA
+        * `YAPE` - YAPE
+        * `PLIN` - PLIN
+    Comanda:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        detalles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Detalle'
+          readOnly: true
+        creada:
+          type: string
+          format: date-time
+          readOnly: true
+        atencion:
+          type: integer
+        usuario:
+          type: integer
+      required:
+      - atencion
+      - creada
+      - detalles
+      - id
+      - usuario
+    Detalle:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        mesa:
+          type: integer
+          readOnly: true
+        creada:
+          type: string
+          format: date-time
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        cantidad:
+          type: integer
+          readOnly: true
+        precio:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        observaciones:
+          type: string
+          readOnly: true
+        estado:
+          $ref: '#/components/schemas/EstadoDetalleEnum'
+        actualizado:
+          type: string
+          format: date-time
+          readOnly: true
+        comanda:
+          type: integer
+          readOnly: true
+        plato:
+          type: integer
+          readOnly: true
+      required:
+      - actualizado
+      - cantidad
+      - comanda
+      - creada
+      - id
+      - mesa
+      - nombre
+      - observaciones
+      - plato
+      - precio
+    Division:
+      type: object
+      properties:
+        personas:
+          type: integer
+          maximum: 50
+          minimum: 1
+      required:
+      - personas
+    EstadoActualizacionKDSEnum:
+      enum:
+      - PREPARACION
+      - LISTO
+      type: string
+      description: |-
+        * `PREPARACION` - PREPARACION
+        * `LISTO` - LISTO
+    EstadoAtencionEnum:
+      enum:
+      - OCUPADA
+      - POR_COBRAR
+      - CERRADA
+      - CANCELADA
+      type: string
+      description: |-
+        * `OCUPADA` - Ocupada
+        * `POR_COBRAR` - Por cobrar
+        * `CERRADA` - Cerrada
+        * `CANCELADA` - Cancelada
+    EstadoDetalleEnum:
+      enum:
+      - PENDIENTE
+      - PREPARACION
+      - LISTO
+      type: string
+      description: |-
+        * `PENDIENTE` - Pendiente
+        * `PREPARACION` - En preparación
+        * `LISTO` - Listo
+    Item:
+      type: object
+      properties:
+        plato:
+          type: integer
+        cantidad:
+          type: integer
+          maximum: 99
+          minimum: 1
+        observaciones:
+          type: string
+          maxLength: 250
+      required:
+      - cantidad
+      - plato
+    LoginSeguro:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - username
+    Mesa:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        estado:
+          type: string
+          readOnly: true
+        atencion:
+          type: integer
+          nullable: true
+          readOnly: true
+        numero:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        capacidad:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        activa:
+          type: boolean
+      required:
+      - atencion
+      - estado
+      - id
+      - numero
+    PaginatedAtencionList:
+      description: Sin page se devuelve un arreglo. Con page se devuelve un objeto
+        paginado.
+      oneOf:
+      - type: array
+        items:
+          $ref: '#/components/schemas/Atencion'
+      - type: object
+        required:
+        - count
+        - results
+        properties:
+          count:
+            type: integer
+            example: 123
+          next:
+            type: string
+            nullable: true
+            format: uri
+            example: http://api.example.org/accounts/?page=4
+          previous:
+            type: string
+            nullable: true
+            format: uri
+            example: http://api.example.org/accounts/?page=2
+          results:
+            type: array
+            items:
+              $ref: '#/components/schemas/Atencion'
+    PaginatedPlatoList:
+      description: Sin page se devuelve un arreglo. Con page se devuelve un objeto
+        paginado.
+      oneOf:
+      - type: array
+        items:
+          $ref: '#/components/schemas/Plato'
+      - type: object
+        required:
+        - count
+        - results
+        properties:
+          count:
+            type: integer
+            example: 123
+          next:
+            type: string
+            nullable: true
+            format: uri
+            example: http://api.example.org/accounts/?page=4
+          previous:
+            type: string
+            nullable: true
+            format: uri
+            example: http://api.example.org/accounts/?page=2
+          results:
+            type: array
+            items:
+              $ref: '#/components/schemas/Plato'
+    PaginatedTurnoList:
+      description: Sin page se devuelve un arreglo. Con page se devuelve un objeto
+        paginado.
+      oneOf:
+      - type: array
+        items:
+          $ref: '#/components/schemas/Turno'
+      - type: object
+        required:
+        - count
+        - results
+        properties:
+          count:
+            type: integer
+            example: 123
+          next:
+            type: string
+            nullable: true
+            format: uri
+            example: http://api.example.org/accounts/?page=4
+          previous:
+            type: string
+            nullable: true
+            format: uri
+            example: http://api.example.org/accounts/?page=2
+          results:
+            type: array
+            items:
+              $ref: '#/components/schemas/Turno'
+    Pago:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        monto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        metodo:
+          $ref: '#/components/schemas/PagoMetodoEnum'
+        fecha:
+          type: string
+          format: date-time
+          readOnly: true
+        operacion_id:
+          type: string
+          format: uuid
+          nullable: true
+        monto_recibido:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        atencion:
+          type: integer
+        usuario:
+          type: integer
+      required:
+      - atencion
+      - fecha
+      - id
+      - metodo
+      - monto
+      - usuario
+    PagoMetodoEnum:
+      enum:
+      - EFECTIVO
+      - TARJETA
+      - YAPE
+      - PLIN
+      type: string
+      description: |-
+        * `EFECTIVO` - Efectivo
+        * `TARJETA` - Tarjeta
+        * `YAPE` - Yape
+        * `PLIN` - Plin
+    PatchedCategoria:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 80
+    PatchedEstado:
+      type: object
+      properties:
+        estado:
+          $ref: '#/components/schemas/EstadoActualizacionKDSEnum'
+    PatchedMesa:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        estado:
+          type: string
+          readOnly: true
+        atencion:
+          type: integer
+          nullable: true
+          readOnly: true
+        numero:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        capacidad:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        activa:
+          type: boolean
+    PatchedPlato:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        categoria_nombre:
+          type: string
+          readOnly: true
+        precio:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        nombre:
+          type: string
+          maxLength: 120
+        descripcion:
+          type: string
+        disponible:
+          type: boolean
+        imagen:
+          type: string
+          maxLength: 100
+        categoria:
+          type: integer
+    Pedido:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+      required:
+      - items
+    Perfil:
+      type: object
+      properties:
+        username:
+          type: string
+        rol:
+          type: string
+      required:
+      - rol
+      - username
+    Plato:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        categoria_nombre:
+          type: string
+          readOnly: true
+        precio:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        nombre:
+          type: string
+          maxLength: 120
+        descripcion:
+          type: string
+        disponible:
+          type: boolean
+        imagen:
+          type: string
+          maxLength: 100
+        categoria:
+          type: integer
+      required:
+      - categoria
+      - categoria_nombre
+      - id
+      - nombre
+      - precio
+    ResultadoCobro:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        comandas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comanda'
+          readOnly: true
+        pagos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pago'
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        pagado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        mesa_numero:
+          type: integer
+          readOnly: true
+        monto_recibido:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        monto_aplicado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        vuelto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        saldo_pendiente:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        comensales:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        apertura:
+          type: string
+          format: date-time
+          readOnly: true
+        estado:
+          $ref: '#/components/schemas/EstadoAtencionEnum'
+        mesa:
+          type: integer
+        turno:
+          type: integer
+        usuario:
+          type: integer
+      required:
+      - apertura
+      - comandas
+      - id
+      - mesa
+      - mesa_numero
+      - monto_aplicado
+      - monto_recibido
+      - pagado
+      - pagos
+      - saldo_pendiente
+      - total
+      - turno
+      - usuario
+      - vuelto
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          writeOnly: true
+      required:
+      - access
+      - refresh
+    Turno:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        apertura:
+          type: string
+          format: date-time
+          readOnly: true
+        cierre:
+          type: string
+          format: date-time
+          nullable: true
+        saldo_inicial:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        activo:
+          type: boolean
+        usuario:
+          type: integer
+      required:
+      - apertura
+      - id
+      - usuario
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

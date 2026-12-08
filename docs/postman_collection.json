@@ -1,0 +1,2739 @@
+{
+  "info": {
+    "name": "RestoFlow CASO-17 | API y pruebas actualizadas",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "RestoFlow CASO-17. Configura base y las credenciales locales de administrador en Variables. Para el bloqueo, configura un usuario de prueba distinto al administrador y su contraseña vigente. Ejecuta las carpetas 02 y 05 por separado en una base de pruebas sin turno abierto. La carpeta 02 registra una venta de prueba y ambas cierran su turno al completar el flujo. Las carpetas 04 y 07 se ejecutan manualmente con sus precondiciones. La carpeta 08 valida consultas, filtros, búsqueda y paginación. La carpeta 09 verifica idempotencia y requiere una atención de demostración por cobrar."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "admin",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refresh",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "turno",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mesa",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "plato",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "atencion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "detalle",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "total",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "saldo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recibido",
+      "value": "100.00",
+      "type": "string"
+    },
+    {
+      "key": "pago_parcial",
+      "value": "30.00",
+      "type": "string"
+    },
+    {
+      "key": "personas",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "usuario_bloqueo",
+      "value": "mesero",
+      "type": "string"
+    },
+    {
+      "key": "password_bloqueo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rol_prueba",
+      "value": "cocina",
+      "type": "string"
+    },
+    {
+      "key": "negativo",
+      "value": "-10.00",
+      "type": "string"
+    },
+    {
+      "key": "operacion_pago",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resultado_pago_original",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Autenticación y documentación",
+      "description": "Configurar password local antes de ejecutar. Swagger y esquema pueden requerir permisos según configuración.",
+      "item": [
+        {
+          "name": "01 Login JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const d=pm.response.json(); pm.test(\"Tokens JWT\",()=>{pm.expect(d.access).to.be.a(\"string\");pm.expect(d.refresh).to.be.a(\"string\");}); pm.collectionVariables.set(\"token\",d.access);pm.collectionVariables.set(\"refresh\",d.refresh); } else {pm.collectionVariables.unset(\"token\");pm.collectionVariables.unset(\"refresh\");}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Perfil",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/perfil/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Perfil\",()=>{const d=pm.response.json();pm.expect(d).to.have.property(\"username\");pm.expect(d).to.have.property(\"rol\");});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Renovar token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/refresh/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if(pm.response.code===200){const d=pm.response.json();pm.collectionVariables.set(\"token\",d.access);if(d.refresh)pm.collectionVariables.set(\"refresh\",d.refresh);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sin token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/health/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": "{{base}}/api/docs/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Esquema OpenAPI",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/vnd.oai.openapi+json"
+              }
+            ],
+            "url": "{{base}}/api/schema/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 Flujo integral | pago parcial y vuelto",
+      "description": "Ejecutar la carpeta completa en una base de pruebas sin turno abierto. Registra una venta de prueba, verifica Yape, pago parcial y vuelto, y cierra su turno.",
+      "item": [
+        {
+          "name": "01 Login JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "if (pm.response.code === 200) { const d=pm.response.json(); pm.test(\"Tokens JWT\",()=>{pm.expect(d.access).to.be.a(\"string\");pm.expect(d.refresh).to.be.a(\"string\");}); pm.collectionVariables.set(\"token\",d.access);pm.collectionVariables.set(\"refresh\",d.refresh); } else {pm.collectionVariables.unset(\"token\");pm.collectionVariables.unset(\"refresh\");}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02 Abrir turno nuevo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/turnos/abrir/",
+            "description": "Requiere que no exista un turno activo. Si existe, cerrar correctamente o usar otra base de prueba.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saldo_inicial\": \"100.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"turno\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(null);",
+                  "if(pm.response.code===201)pm.collectionVariables.set(\"turno\",pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03 Listar mesas y elegir libre",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.collectionVariables.unset(\"mesa\"); if(pm.response.code===200){const d=pm.response.json();const rows=Array.isArray(d)?d:d.results;const m=rows.find(x=>x.estado===\"LIBRE\"&&x.activa&&x.capacidad>=2);pm.test(\"Mesa libre disponible\",()=>pm.expect(m).to.exist);if(m)pm.collectionVariables.set(\"mesa\",m.id);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04 Listar platos y elegir lomo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/platos/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.collectionVariables.unset(\"plato\");if(pm.response.code===200){const d=pm.response.json();const rows=Array.isArray(d)?d:d.results;const p=rows.find(x=>x.nombre===\"Lomo saltado\"&&x.disponible);pm.test(\"Plato disponible\",()=>pm.expect(p).to.exist);if(p)pm.collectionVariables.set(\"plato\",p.id);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05 Abrir mesa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/{{mesa}}/abrir/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comensales\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"atencion\",\"detalle\",\"total\",\"saldo\"].forEach(k=>pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(null);",
+                  "if(pm.response.code===201){pm.collectionVariables.set(\"atencion\",pm.response.json().id);pm.test(\"Ocupada\",()=>pm.expect(pm.response.json().estado).to.eql(\"OCUPADA\"));}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06 Enviar comanda",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/enviar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"plato\": \"{{plato}}\",\n      \"cantidad\": 2,\n      \"observaciones\": \"Prueba Postman\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"detalle\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(null);",
+                  "if(pm.response.code===201){const d=pm.response.json();const c=d.comandas.reduce((a,b)=>Number(a.id)>Number(b.id)?a:b);pm.collectionVariables.set(\"detalle\",c.detalles[0].id);pm.collectionVariables.set(\"total\",d.total);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "07 Rechazar cancelación con comanda enviada",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/cancelar/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "if (pm.response.code !== 400) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  pm.test(\"Se conserva la atención con pedido\", () => {",
+                  "    pm.expect(pm.response.text()).to.include(\"sin comandas ni pagos\");",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Consultar KDS",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/cocina/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.test(\"Detalle presente\",()=>{const d=pm.response.json();pm.expect((Array.isArray(d)?d:d.results).some(x=>String(x.id)===String(pm.collectionVariables.get(\"detalle\")))).to.eql(true);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "09 En preparación",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/cocina/{{detalle}}/estado/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"PREPARACION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.test(\"Estado PREPARACION\",()=>pm.expect(pm.response.json().estado).to.eql(\"PREPARACION\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "10 Listo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/cocina/{{detalle}}/estado/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"LISTO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.test(\"Estado LISTO\",()=>pm.expect(pm.response.json().estado).to.eql(\"LISTO\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "11 Emitir precuenta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/precuenta/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "if(pm.response.code===200){const d=pm.response.json();pm.collectionVariables.set(\"total\",d.total);pm.collectionVariables.set(\"saldo\",(Number(d.total)-Number(d.pagado)).toFixed(2));pm.test(\"Por cobrar\",()=>pm.expect(d.estado).to.eql(\"POR_COBRAR\"));}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "12 Dividir cuenta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/dividir/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personas\": \"{{personas}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.test(\"División exacta\",()=>{const d=pm.response.json();pm.expect(d.importes.length).to.eql(Number(pm.variables.get(\"personas\")));pm.expect(d.importes.reduce((s,x)=>s+Math.round(Number(x)*100),0)).to.eql(Math.round(Number(pm.variables.get(\"saldo\"))*100));});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "13 Rechazar excedente Yape",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"YAPE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saldo = Math.round(Number(pm.collectionVariables.get(\"saldo\")) * 100);",
+                  "pm.variables.set(\"importe_prueba\", ((saldo + 1000) / 100).toFixed(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "if (pm.response.code !== 400) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  pm.test(\"La API rechaza el excedente por método de pago\", () => {",
+                  "    pm.expect(pm.response.text()).to.include(\"Solo los pagos en efectivo permiten vuelto\");",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "14 Verificar saldo tras rechazar Yape",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/atenciones/{{atencion}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  pm.test(\"Yape rechazado no generó pago ni cambió el saldo\", () => {",
+                  "    pm.expect(Number(d.pagado)).to.eql(0);",
+                  "    pm.expect(d.pagos).to.have.lengthOf(0);",
+                  "    pm.expect(d.estado).to.eql(\"POR_COBRAR\");",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 Pago parcial efectivo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"EFECTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saldo = Math.round(Number(pm.collectionVariables.get(\"saldo\")) * 100);",
+                  "pm.variables.set(\"importe_prueba\", (Math.floor(saldo / 2) / 100).toFixed(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  const cents = value => Math.round(Number(value) * 100);",
+                  "  const saldo = cents(pm.collectionVariables.get(\"saldo\"));",
+                  "  const received = cents(pm.variables.get(\"importe_prueba\"));",
+                  "  const applied = Math.min(received, saldo);",
+                  "  pm.test(\"El pago cumple el escenario\", () => pm.expect(applied > 0 && applied < saldo).to.eql(true));",
+                  "  pm.test(\"Recibido, aplicado, vuelto y saldo coinciden en céntimos\", () => {",
+                  "    pm.expect(cents(d.monto_recibido)).to.eql(received);",
+                  "    pm.expect(cents(d.monto_aplicado)).to.eql(applied);",
+                  "    pm.expect(cents(d.vuelto)).to.eql(received - applied);",
+                  "    pm.expect(cents(d.saldo_pendiente)).to.eql(saldo - applied);",
+                  "    pm.expect(cents(d.pagado)).to.eql(cents(pm.collectionVariables.get(\"total\")) - (saldo - applied));",
+                  "    pm.expect(d.estado).to.eql(\"POR_COBRAR\");",
+                  "  });",
+                  "  pm.collectionVariables.set(\"saldo\", d.saldo_pendiente);",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "16 Pago efectivo con vuelto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"EFECTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saldo = Math.round(Number(pm.collectionVariables.get(\"saldo\")) * 100);",
+                  "pm.variables.set(\"importe_prueba\", ((saldo + 1000) / 100).toFixed(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  const cents = value => Math.round(Number(value) * 100);",
+                  "  const saldo = cents(pm.collectionVariables.get(\"saldo\"));",
+                  "  const received = cents(pm.variables.get(\"importe_prueba\"));",
+                  "  const applied = Math.min(received, saldo);",
+                  "  pm.test(\"El pago cumple el escenario\", () => pm.expect(applied === saldo && received > saldo).to.eql(true));",
+                  "  pm.test(\"Recibido, aplicado, vuelto y saldo coinciden en céntimos\", () => {",
+                  "    pm.expect(cents(d.monto_recibido)).to.eql(received);",
+                  "    pm.expect(cents(d.monto_aplicado)).to.eql(applied);",
+                  "    pm.expect(cents(d.vuelto)).to.eql(received - applied);",
+                  "    pm.expect(cents(d.saldo_pendiente)).to.eql(saldo - applied);",
+                  "    pm.expect(cents(d.pagado)).to.eql(cents(pm.collectionVariables.get(\"total\")) - (saldo - applied));",
+                  "    pm.expect(d.estado).to.eql(\"CERRADA\");",
+                  "  });",
+                  "  pm.collectionVariables.set(\"saldo\", d.saldo_pendiente);",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "17 Verificar mesa liberada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/{{mesa}}/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.test(\"Mesa libre\",()=>pm.expect(pm.response.json().estado).to.eql(\"LIBRE\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "18 Historial de comandas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.test(\"Atención permanece en historial\",()=>{const d=pm.response.json();const a=(Array.isArray(d)?d:d.results).find(x=>String(x.id)===String(pm.collectionVariables.get(\"atencion\")));pm.expect(a).to.exist;pm.expect(a.comandas.length).to.be.greaterThan(0);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "19 Reporte por turno",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/turnos/{{turno}}/resumen/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  const cents = value => Math.round(Number(value) * 100);",
+                  "  const total = cents(pm.collectionVariables.get(\"total\"));",
+                  "  pm.test(\"El vuelto no aumenta las ventas ni el efectivo esperado\", () => {",
+                  "    pm.expect(cents(d.total)).to.eql(total);",
+                  "    pm.expect(cents(d.efectivo_esperado)).to.eql(cents(d.turno.saldo_inicial) + total);",
+                  "    pm.expect(d.mesas_atendidas).to.eql(1);",
+                  "    pm.expect(d.ranking).to.be.an(\"array\");",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "20 Cerrar turno",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/turnos/{{turno}}/cerrar/",
+            "description": "Solo cerrar un turno de prueba sin atenciones pendientes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 Bloqueo de login | primeros 4 intentos",
+      "description": "Usar cuenta demo no bloqueada; configurar password_bloqueo. Ejecutar cuatro solicitudes seguidas. No altera token admin.",
+      "item": [
+        {
+          "name": "1 Fallo de contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_bloqueo}}\",\n  \"password\": \"__incorrecta_para_prueba__\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "if (pm.response.code !== 401) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "2 Fallo de contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_bloqueo}}\",\n  \"password\": \"__incorrecta_para_prueba__\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "if (pm.response.code !== 401) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "3 Fallo de contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_bloqueo}}\",\n  \"password\": \"__incorrecta_para_prueba__\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "if (pm.response.code !== 401) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "4 Bloqueado aunque contraseña correcta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_bloqueo}}\",\n  \"password\": \"{{password_bloqueo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 429\", function () { pm.response.to.have.status(429); });",
+                  "if (pm.response.code !== 429) pm.execution.setNextRequest(null);",
+                  "pm.test(\"Retry-After\",()=>pm.expect(Number(pm.response.headers.get(\"Retry-After\"))).to.be.greaterThan(0));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 Recuperación de login | manual",
+      "description": "",
+      "item": [
+        {
+          "name": "5 Recuperación tras 60 segundos (manual)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "Ejecutar manualmente tras esperar al menos 60 segundos desde el tercer fallo. No ejecutar con Runner inmediatamente.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_bloqueo}}\",\n  \"password\": \"{{password_bloqueo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Acceso recuperado\",()=>pm.expect(pm.response.json()).to.have.property(\"access\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 Cancelación de atención vacía",
+      "description": "Ejecutar la carpeta completa en una base de pruebas sin turno previo abierto. Abre y cierra su propio turno.",
+      "item": [
+        {
+          "name": "01 Login JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/auth/login/",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "if (pm.response.code === 200) { const d=pm.response.json(); pm.test(\"Tokens JWT\",()=>{pm.expect(d.access).to.be.a(\"string\");pm.expect(d.refresh).to.be.a(\"string\");}); pm.collectionVariables.set(\"token\",d.access);pm.collectionVariables.set(\"refresh\",d.refresh); } else {pm.collectionVariables.unset(\"token\");pm.collectionVariables.unset(\"refresh\");}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02 Abrir turno nuevo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/turnos/abrir/",
+            "description": "Requiere que no exista un turno activo. Si existe, cerrar correctamente o usar otra base de prueba.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saldo_inicial\": \"100.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"turno\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(null);",
+                  "if(pm.response.code===201)pm.collectionVariables.set(\"turno\",pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03 Listar mesas y elegir libre",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);",
+                  "pm.collectionVariables.unset(\"mesa\"); if(pm.response.code===200){const d=pm.response.json();const rows=Array.isArray(d)?d:d.results;const m=rows.find(x=>x.estado===\"LIBRE\"&&x.activa&&x.capacidad>=2);pm.test(\"Mesa libre disponible\",()=>pm.expect(m).to.exist);if(m)pm.collectionVariables.set(\"mesa\",m.id);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04 Abrir mesa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/{{mesa}}/abrir/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comensales\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"atencion\",\"detalle\",\"total\",\"saldo\"].forEach(k=>pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(null);",
+                  "if(pm.response.code===201){pm.collectionVariables.set(\"atencion\",pm.response.json().id);pm.test(\"Ocupada\",()=>pm.expect(pm.response.json().estado).to.eql(\"OCUPADA\"));}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05 Cancelar atención vacía",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/cancelar/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code !== 204) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Consultar registro cancelado",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/atenciones/{{atencion}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  pm.test(\"Se conserva el registro cancelado sin comandas ni pagos\", () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.estado).to.eql(\"CANCELADA\");",
+                  "    pm.expect(d.comandas).to.have.lengthOf(0);",
+                  "    pm.expect(d.pagos).to.have.lengthOf(0);",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Comprobar que la cancelada no figura en el listado activo",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/atenciones/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const data = pm.response.json();",
+                  "  const rows = Array.isArray(data) ? data : data.results;",
+                  "  const id = String(pm.collectionVariables.get(\"atencion\"));",
+                  "  pm.test(\"La atención cancelada no figura en el listado\", () => pm.expect(rows.some(row => String(row.id) === id)).to.eql(false));",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Verificar mesa libre y sin atención",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/mesas/{{mesa}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  pm.test(\"La mesa vuelve a estar disponible\", () => {",
+                  "    pm.expect(d.estado).to.eql(\"LIBRE\");",
+                  "    pm.expect(d.atencion).to.eql(null);",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Repetir cancelación sin efectos adicionales",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/cancelar/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code !== 204) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 Reabrir la misma mesa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/{{mesa}}/abrir/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comensales\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"atencion\",\"detalle\",\"total\",\"saldo\"].forEach(k=>pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code !== 201) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  pm.test(\"Se crea una atención nueva\", () => {",
+                  "    pm.expect(d.estado).to.eql(\"OCUPADA\");",
+                  "    pm.expect(String(d.id)).not.to.eql(String(pm.collectionVariables.get(\"atencion\")));",
+                  "  });",
+                  "  pm.collectionVariables.set(\"atencion\", d.id);",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "11 Cancelar la nueva atención de prueba",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/cancelar/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code !== 204) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 Verificar mesa libre y sin atención",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/mesas/{{mesa}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  pm.test(\"La mesa vuelve a estar disponible\", () => {",
+                  "    pm.expect(d.estado).to.eql(\"LIBRE\");",
+                  "    pm.expect(d.atencion).to.eql(null);",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Cerrar turno de prueba sin ventas",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/turnos/{{turno}}/cerrar/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code !== 200) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "",
+                  "  const d = pm.response.json();",
+                  "  pm.test(\"El turno cierra y las cancelaciones no cuentan como ventas ni mesas atendidas\", () => {",
+                  "    pm.expect(d.turno.activo).to.eql(false);",
+                  "    pm.expect(d.mesas_atendidas).to.eql(0);",
+                  "    pm.expect(Number(d.total)).to.eql(0);",
+                  "  });",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Consultas independientes",
+      "description": "",
+      "item": [
+        {
+          "name": "Categorías",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/categorias/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Platos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/platos/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Mesas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/mesas/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Turnos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/turnos/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Atenciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Detalle atención",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "KDS",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/cocina/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "13 Reporte por turno",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/turnos/{{turno}}/resumen/",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Ranking y totales\",()=>{const d=pm.response.json();pm.expect(d.ranking).to.be.an(\"array\");pm.expect(d).to.have.property(\"efectivo_esperado\");});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 Pagos alternativos | manual",
+      "description": "Ejecutar cada alternativa con atención apropiada; no ejecutar carpeta completa.",
+      "item": [
+        {
+          "name": "Pago exacto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"EFECTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"importe_prueba\", String(pm.variables.get(\"saldo\")));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if(pm.response.code===200){const d=pm.response.json();const saldo=Math.round(Number(pm.variables.get(\"saldo\"))*100);const recibido=Math.round(Number(pm.variables.get(\"importe_prueba\"))*100);const aplicado=Math.min(saldo,recibido);pm.test(\"Importe aplicado y vuelto\",()=>{pm.expect(Math.round(Number(d.monto_recibido)*100)).to.eql(recibido);pm.expect(Math.round(Number(d.monto_aplicado)*100)).to.eql(aplicado);pm.expect(Math.round(Number(d.vuelto)*100)).to.eql(recibido-aplicado);pm.expect(Math.round(Number(d.saldo_pendiente)*100)).to.eql(saldo-aplicado);pm.expect(d.estado).to.eql(saldo===aplicado?\"CERRADA\":\"POR_COBRAR\");});pm.collectionVariables.set(\"saldo\",d.saldo_pendiente);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Pago completo electrónico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"YAPE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"importe_prueba\", String(pm.variables.get(\"saldo\")));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if(pm.response.code===200){const d=pm.response.json();const saldo=Math.round(Number(pm.variables.get(\"saldo\"))*100);const recibido=Math.round(Number(pm.variables.get(\"importe_prueba\"))*100);const aplicado=Math.min(saldo,recibido);pm.test(\"Importe aplicado y vuelto\",()=>{pm.expect(Math.round(Number(d.monto_recibido)*100)).to.eql(recibido);pm.expect(Math.round(Number(d.monto_aplicado)*100)).to.eql(aplicado);pm.expect(Math.round(Number(d.vuelto)*100)).to.eql(recibido-aplicado);pm.expect(Math.round(Number(d.saldo_pendiente)*100)).to.eql(saldo-aplicado);pm.expect(d.estado).to.eql(saldo===aplicado?\"CERRADA\":\"POR_COBRAR\");});pm.collectionVariables.set(\"saldo\",d.saldo_pendiente);}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Pago negativo rechazado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"EFECTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"importe_prueba\", String(pm.variables.get(\"negativo\")));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Pago en atención cerrada rechazado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"{{importe_prueba}}\",\n  \"metodo\": \"EFECTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"importe_prueba\", String(pm.variables.get(\"recibido\")));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 Filtrado, búsqueda y paginación",
+      "description": "Autentícate antes de ejecutar con el rol Administrador. La prueba de búsqueda requiere el plato demo Lomo saltado.",
+      "item": [
+        {
+          "name": "Mesas libres",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/mesas/?estado=LIBRE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo mesas libres\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(mesa => pm.expect(mesa.estado).to.eql(\"LIBRE\"));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mesas ocupadas",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/mesas/?estado=OCUPADA"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo mesas ocupadas\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(mesa => pm.expect(mesa.estado).to.eql(\"OCUPADA\"));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Platos disponibles",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/platos/?disponible=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo platos disponibles\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(plato => pm.expect(plato.disponible).to.eql(true));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar lomo",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/platos/?search=lomo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Resultados de búsqueda correctos\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    ",
+                  "    pm.expect(data.length).to.be.greaterThan(0);",
+                  "    data.forEach(plato => {",
+                  "      const texto = [plato.nombre, plato.descripcion, plato.categoria_nombre].join(\" \").toLowerCase();",
+                  "      pm.expect(texto).to.include(\"lomo\");",
+                  "    });",
+                  "    ",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ordenar por precio",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/platos/?ordering=-precio"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Precios de mayor a menor\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    ",
+                  "    const precios = data.map(plato => Number(plato.precio));",
+                  "    pm.expect(precios).to.deep.eql([...precios].sort((a, b) => b - a));",
+                  "    ",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rango de precios",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/platos/?precio_min=20&precio_max=35"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Precios dentro del rango\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(plato => pm.expect(Number(plato.precio)).to.be.within(20, 35));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atenciones cerradas",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/atenciones/?estado=CERRADA"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo atenciones cerradas\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(atencion => pm.expect(atencion.estado).to.eql(\"CERRADA\"));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paginación de platos",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/platos/?page=1&page_size=2"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Estructura paginada\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property(\"count\").that.is.a(\"number\");",
+                  "    pm.expect(data).to.have.property(\"next\");",
+                  "    pm.expect(data).to.have.property(\"previous\", null);",
+                  "    pm.expect(data.results).to.be.an(\"array\");",
+                  "    pm.expect(data.results.length).to.eql(Math.min(2, data.count));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "KDS pendiente",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/cocina/?estado=PENDIENTE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo platos pendientes\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(detalle => pm.expect(detalle.estado).to.eql(\"PENDIENTE\"));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Turno activo",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/turnos/?activo=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo turnos activos\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    data.forEach(turno => pm.expect(turno.activo).to.eql(true));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Protección contra pagos duplicados",
+      "description": "Autentícate como Administrador o Cajero y configura atencion con el ID de una atención de demostración en POR_COBRAR, con turno activo y saldo mayor a S/ 30.00. Ejecuta las cuatro solicitudes en orden. La primera registra un pago real de S/ 30.00. Cuando termines, paga el saldo restante por el procedimiento normal y cierra el turno de demostración.",
+      "item": [
+        {
+          "name": "01 Registrar pago parcial",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"30.00\",\n  \"metodo\": \"EFECTIVO\",\n  \"operacion_id\": \"{{operacion_pago}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"resultado_pago_original\");",
+                  "pm.collectionVariables.set(\"operacion_pago\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const resultado = pm.response.json();",
+                  "  pm.test(\"Se aplican S/ 30.00 y queda saldo pendiente\", () => {",
+                  "    pm.expect(Number(resultado.monto_aplicado)).to.eql(30);",
+                  "    pm.expect(Number(resultado.saldo_pendiente)).to.be.greaterThan(0);",
+                  "    pm.expect(resultado.estado).to.eql(\"POR_COBRAR\");",
+                  "  });",
+                  "  pm.collectionVariables.set(\"resultado_pago_original\", JSON.stringify(resultado));",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Repetir exactamente el pago",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"30.00\",\n  \"metodo\": \"EFECTIVO\",\n  \"operacion_id\": \"{{operacion_pago}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Devuelve el resultado original\", () => {",
+                  "    const original = JSON.parse(pm.collectionVariables.get(\"resultado_pago_original\"));",
+                  "    pm.expect(pm.response.json()).to.deep.eql(original);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Repetir UUID con otro monto",
+          "request": {
+            "method": "POST",
+            "url": "{{base}}/api/atenciones/{{atencion}}/pagar/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"20.00\",\n  \"metodo\": \"EFECTIVO\",\n  \"operacion_id\": \"{{operacion_pago}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "if (pm.response.code !== 409) pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Verificar que no se duplicó el pago",
+          "request": {
+            "method": "GET",
+            "url": "{{base}}/api/atenciones/{{atencion}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Solo existe un pago de S/ 30.00 con el UUID\", () => {",
+                  "    const pagos = pm.response.json().pagos.filter(",
+                  "      pago => pago.operacion_id === pm.collectionVariables.get(\"operacion_pago\")",
+                  "    );",
+                  "    pm.expect(pagos).to.have.lengthOf(1);",
+                  "    pm.expect(Number(pagos[0].monto)).to.eql(30);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
+}

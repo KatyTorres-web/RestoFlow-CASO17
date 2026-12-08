@@ -37,9 +37,20 @@ class Atencion(models.Model):
     class Meta:
         constraints=[models.UniqueConstraint(fields=['mesa'],condition=Q(estado__in=('OCUPADA', 'POR_COBRAR')),name='una_atencion_activa')]
     @property
-    def total(self): return sum((d.precio*d.cantidad for d in Detalle.objects.filter(comanda__atencion=self)),Decimal('0.00'))
+    def total(self):
+        return sum(
+            (
+                detalle.precio * detalle.cantidad
+                for comanda in self.comandas.all()
+                for detalle in comanda.detalles.all()
+            ),
+            Decimal('0.00'),
+        )
+
     @property
-    def pagado(self): return sum((p.monto for p in Pago.objects.filter(atencion=self)),Decimal('0.00'))
+    def pagado(self):
+        return sum((pago.monto for pago in self.pagos.all()), Decimal('0.00'))
+
 class Comanda(models.Model):
     atencion=models.ForeignKey(Atencion,on_delete=models.PROTECT,related_name='comandas')
     creada=models.DateTimeField(auto_now_add=True)
@@ -54,11 +65,27 @@ class Detalle(models.Model):
     estado=models.CharField(max_length=15,choices=[('PENDIENTE','Pendiente'),('PREPARACION','En preparación'),('LISTO','Listo')],default='PENDIENTE')
     actualizado=models.DateTimeField(auto_now=True)
 class Pago(models.Model):
-    atencion=models.ForeignKey(Atencion,on_delete=models.PROTECT,related_name='pagos')
-    monto=models.DecimalField(max_digits=12,decimal_places=2)
-    metodo=models.CharField(max_length=12,choices=[(x,x.title()) for x in ['EFECTIVO','TARJETA','YAPE','PLIN']])
-    fecha=models.DateTimeField(auto_now_add=True)
-    usuario=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    atencion = models.ForeignKey(Atencion, on_delete=models.PROTECT, related_name='pagos')
+    monto = models.DecimalField(max_digits=12, decimal_places=2)
+    metodo = models.CharField(
+        max_length=12,
+        choices=[(x, x.title()) for x in ['EFECTIVO', 'TARJETA', 'YAPE', 'PLIN']],
+    )
+    fecha = models.DateTimeField(auto_now_add=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    operacion_id = models.UUIDField(null=True, blank=True)
+    monto_recibido = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    resultado_operacion = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['atencion', 'operacion_id'],
+                name='pago_operacion_unica_por_atencion',
+            ),
+        ]
+
+
 class IntentoAutenticacion(models.Model):
     identificador = models.CharField(
         max_length=64,

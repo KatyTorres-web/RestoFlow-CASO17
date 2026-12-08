@@ -1,14 +1,22 @@
+import json
+import uuid
+
 from decimal import Decimal
 from django.db import transaction, IntegrityError, connection, models
-from django.db.models import Sum, F
+from django.db.models import Sum, F, Prefetch
 from django.utils import timezone
 from django.http import JsonResponse
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets, status
+from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError, PermissionDenied
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
+from .filters import MesaFilter, PlatoFilter, AtencionFilter, CocinaFilter, TurnoFilter
+from .pagination import PaginacionOpcional
 from .serializers import *
 
 def rol(user):
@@ -45,6 +53,12 @@ def health(request):
         return JsonResponse({'status':'ok','database':'ok'})
     except Exception: return JsonResponse({'status':'unavailable'},status=503)
 class CatalogoBase(viewsets.ModelViewSet):
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def perform_create(self,s): exigir(self.request.user); s.save()
     def perform_update(self,s): exigir(self.request.user); s.save()
     def perform_destroy(self,obj):
@@ -52,11 +66,25 @@ class CatalogoBase(viewsets.ModelViewSet):
         try: obj.delete()
         except IntegrityError: raise ValidationError('El registro tiene historial asociado.')
 class MesaView(CatalogoBase):
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = MesaFilter
+    ordering_fields = ['numero', 'capacidad']
+    ordering = ['numero']
+
     def list(self,request,*args,**kwargs):
         exigir(request.user,'Mesero','Cajero'); return super().list(request,*args,**kwargs)
     def retrieve(self,request,*args,**kwargs):
         exigir(request.user,'Mesero','Cajero'); return super().retrieve(request,*args,**kwargs)
     queryset=Mesa.objects.all().order_by('numero'); serializer_class=MesaSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related(
+            Prefetch(
+                'atenciones',
+                queryset=Atencion.objects.filter(estado__in=Atencion.ESTADOS_ACTIVOS),
+                to_attr='atenciones_activas',
+            )
+        )
     @extend_schema(request=AbrirMesa,responses=AtencionSerializer)
     @action(detail=True,methods=['post'])
     @transaction.atomic
@@ -68,17 +96,46 @@ class MesaView(CatalogoBase):
         a=Atencion.objects.create(mesa=m,turno=t,usuario=request.user,**data)
         return Response(AtencionSerializer(a).data,status=201)
 class CategoriaView(CatalogoBase):
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ['nombre']
+    ordering_fields = ['id', 'nombre']
+    ordering = ['nombre']
+
     queryset=Categoria.objects.all().order_by('nombre'); serializer_class=CategoriaSerializer
 class PlatoView(CatalogoBase):
+    pagination_class = PaginacionOpcional
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = PlatoFilter
+    search_fields = ['nombre', 'descripcion', 'categoria__nombre']
+    ordering_fields = ['nombre', 'precio', 'id']
+    ordering = ['nombre']
+
     queryset=Plato.objects.select_related('categoria').all().order_by('nombre'); serializer_class=PlatoSerializer
 class AtencionView(viewsets.ReadOnlyModelViewSet):
+    pagination_class = PaginacionOpcional
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = AtencionFilter
+    ordering_fields = ['id', 'apertura', 'mesa__numero']
+    ordering = ['-apertura']
+
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cajero')
     queryset=Atencion.objects.all().order_by('-apertura'); serializer_class=AtencionSerializer
     def get_queryset(self):
         queryset = super().get_queryset()
         if self.action == 'list':
-            return queryset.exclude(estado='CANCELADA')
+            queryset = queryset.exclude(estado='CANCELADA')
+        if self.action in ('list', 'retrieve'):
+            queryset = queryset.select_related('mesa', 'turno', 'usuario').prefetch_related(
+                'comandas__detalles',
+                'pagos',
+            )
         return queryset
 
     def bloqueada(self):
@@ -124,98 +181,78 @@ class AtencionView(viewsets.ReadOnlyModelViewSet):
         return Response({'importes':[str(Decimal(base+(i<rest))/100) for i in range(n)]})
     @extend_schema(
         request=Cobro,
-        responses=ResultadoCobroSerializer,
-        summary='Registrar pago y calcular vuelto',
-        description=(
-            'Registra pagos parciales o completos. '
-            'Los pagos en efectivo pueden superar '
-            'el saldo pendiente y generar vuelto.'
-        )
+        responses={200: ResultadoCobroSerializer, 409: dict},
+        summary='Registrar pago con protección de duplicados',
+        description='Reutiliza operacion_id al reintentar el mismo cobro.',
     )
     @action(detail=True, methods=['post'])
     @transaction.atomic
     def pagar(self, request, pk=None):
-
-        # Verificar permisos del usuario.
         exigir(request.user, 'Cajero')
-
-        # Bloquear la atención durante el pago.
-        a = self.bloqueada()
-
-        # Validar los datos recibidos.
         data = validar(Cobro, request)
-
-        # Verificar el estado de la atención.
-        if (
-            a.estado != 'POR_COBRAR'
-            or not a.turno.activo
-        ):
-            raise ValidationError(
-                'Emita la precuenta primero.'
-            )
-
-        # Calcular el saldo pendiente.
-        saldo = a.total - a.pagado
-
-        if saldo <= Decimal('0.00'):
-            raise ValidationError(
-                'La atención no tiene saldo pendiente.'
-            )
-
+        atencion = self.bloqueada()
         monto_recibido = data['monto']
         metodo = data['metodo']
+        operacion_id = data.get('operacion_id') or uuid.uuid4()
 
-        # Los pagos electrónicos no generan vuelto.
-        if (
-            metodo != 'EFECTIVO'
-            and monto_recibido > saldo
-        ):
+        pago_anterior = atencion.pagos.filter(operacion_id=operacion_id).first()
+        if pago_anterior is not None:
+            if pago_anterior.monto_recibido != monto_recibido or pago_anterior.metodo != metodo:
+                return Response(
+                    {'detail': 'El identificador ya se usó con un importe o método diferente.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            return Response(pago_anterior.resultado_operacion)
+
+        if atencion.estado != 'POR_COBRAR' or not atencion.turno.activo:
+            raise ValidationError('Emita la precuenta primero.')
+
+        saldo = atencion.total - atencion.pagado
+        if saldo <= Decimal('0.00'):
+            raise ValidationError('La atención no tiene saldo pendiente.')
+        if metodo != 'EFECTIVO' and monto_recibido > saldo:
             raise ValidationError(
-                'El importe supera el saldo pendiente. '
-                'Solo los pagos en efectivo permiten vuelto.'
+                'El importe supera el saldo pendiente. Solo los pagos en efectivo permiten vuelto.'
             )
 
-        # Determinar el importe real del pago.
-        monto_aplicado = min(
-            monto_recibido,
-            saldo
-        )
-
-        # Calcular el vuelto.
-        vuelto = monto_recibido - monto_aplicado
-
-        # Calcular el saldo después del pago.
+        monto_aplicado = min(monto_recibido, saldo)
         saldo_restante = saldo - monto_aplicado
-
-        # Registrar únicamente el importe aplicado.
-        Pago.objects.create(
-            atencion=a,
+        pago = Pago.objects.create(
+            atencion=atencion,
             usuario=request.user,
             monto=monto_aplicado,
-            metodo=metodo
+            metodo=metodo,
+            operacion_id=operacion_id,
+            monto_recibido=monto_recibido,
         )
-
-        # Cerrar la atención si se pagó completamente.
         if saldo_restante == Decimal('0.00'):
+            atencion.estado = 'CERRADA'
+            atencion.save(update_fields=['estado'])
 
-            a.estado = 'CERRADA'
+        atencion.monto_recibido = monto_recibido
+        atencion.monto_aplicado = monto_aplicado
+        atencion.vuelto = monto_recibido - monto_aplicado
+        atencion.saldo_pendiente = saldo_restante
 
-            a.save(
-                update_fields=['estado']
-            )
+        resultado = json.loads(JSONRenderer().render(ResultadoCobroSerializer(atencion).data))
+        pago.resultado_operacion = resultado
+        pago.save(update_fields=['resultado_operacion'])
+        return Response(resultado)
 
-        # Agregar información complementaria
-        # a la respuesta de la atención.
-        a.monto_recibido = monto_recibido
-        a.monto_aplicado = monto_aplicado
-        a.vuelto = vuelto
-        a.saldo_pendiente = saldo_restante
 
-        return Response(
-            ResultadoCobroSerializer(a).data,
-            status=status.HTTP_200_OK
-        )
 class CocinaView(viewsets.ReadOnlyModelViewSet):
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = CocinaFilter
+    search_fields = ['nombre', 'observaciones']
+    ordering_fields = ['id', 'comanda__creada', 'actualizado']
+    ordering = ['comanda__creada', 'id']
+
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cocinero')
     serializer_class=DetalleSerializer
@@ -228,6 +265,18 @@ class CocinaView(viewsets.ReadOnlyModelViewSet):
         if {'PENDIENTE':'PREPARACION','PREPARACION':'LISTO'}.get(d.estado)!=nuevo: raise ValidationError('Transición de estado inválida.')
         d.estado=nuevo; d.save(); return Response(DetalleSerializer(d).data)
 class TurnoView(viewsets.ReadOnlyModelViewSet):
+    pagination_class = PaginacionOpcional
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_class = TurnoFilter
+    ordering_fields = ['id', 'apertura', 'cierre']
+    ordering = ['-apertura']
+
+    def filter_queryset(self, queryset):
+        if self.action != 'list':
+            return queryset
+
+        return super().filter_queryset(queryset)
+
     def initial(self,request,*args,**kwargs):
         super().initial(request,*args,**kwargs); exigir(request.user,'Mesero','Cajero')
     queryset=Turno.objects.all().order_by('-apertura'); serializer_class=TurnoSerializer

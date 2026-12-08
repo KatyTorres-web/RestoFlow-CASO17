@@ -381,3 +381,132 @@ input, select {
     grid-template-columns: 1fr;
   }
 }
+/* BLOQUEO TEMPORAL DE AUTENTICACIÓN */
+
+.login-lockout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: #754223;
+  background: #F5DFC4;
+  border: 1px solid #B77C48;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.login-countdown {
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: #42210F;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-lockout small {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.login-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* CAJA: PREVISUALIZACIÓN Y CONFIRMACIÓN DE PAGOS */
+
+.payment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.quick-cash-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-cash-buttons button { flex: 1 1 auto; }
+
+.payment-summary,
+.payment-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  margin: 12px 0;
+  background: #FFF3E5;
+  color: #42210F;
+  border: 1px solid #DBC0A0;
+  border-radius: 14px;
+}
+
+.payment-result h3 {
+  color: #35652B;
+  font-size: 1.1rem;
+}
+
+.change-box {
+  background: #F5DFC4;
+  color: #754223;
+  border: 1px solid #B77C48;
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.change-box strong {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  color: #42210F;
+  font-variant-numeric: tabular-nums;
+}
+
+.status.CANCELADA {
+  color: #754223;
+  background: #E9DDD1;
+}
+
+@media (max-width: 600px) {
+  .quick-cash-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media print {
+  .payment-form,
+  .payment-summary,
+  .payment-result {
+    display: none !important;
+  }
+}
+
+.login-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  margin: .8rem 0 .35rem;
+  padding: .75rem .85rem;
+  border: 1px solid #e3c49e;
+  border-radius: .75rem;
+  background: #fbecd9;
+  color: var(--chocolate);
+}
+
+.login-feedback-icon {
+  display: grid;
+  flex: 0 0 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0d6b8;
+  color: var(--cacao);
+}
+
+.login-feedback strong { font-size: .92rem; }
+.login-feedback p { margin: .15rem 0 0; color: var(--muted); font-size: .87rem; }
