@@ -223,10 +223,15 @@ class Pedido(serializers.Serializer):
 # ==========================================
 
 class Cobro(serializers.Serializer):
+
     monto = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
-        min_value=Decimal('0.01')
+        min_value=Decimal('0.01'),
+        help_text=(
+            'Importe recibido. Para efectivo puede '
+            'superar el saldo pendiente.'
+        )
     )
 
     metodo = serializers.ChoiceField(
@@ -237,7 +242,36 @@ class Cobro(serializers.Serializer):
             'PLIN'
         ]
     )
+# RESPUESTA DEL PAGO Y CÁLCULO DEL VUELTO
 
+class ResultadoCobroSerializer(AtencionSerializer):
+
+    monto_recibido = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+
+    monto_aplicado = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+
+    vuelto = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+
+    saldo_pendiente = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        read_only=True
+    )
+
+    class Meta(AtencionSerializer.Meta):
+        fields = '__all__'
 
 # ==========================================
 # VALIDACIÓN DE DIVISIÓN DE CUENTAS
