@@ -127,3 +127,30 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Permitir que el frontend consulte el tiempo de bloqueo.
 CORS_EXPOSE_HEADERS = ['Retry-After']
+
+
+# CONFIGURACIÓN DE DESPLIEGUE HTTPS
+
+if os.getenv('RENDER') == 'true':
+
+    render_hostname = os.getenv(
+        'RENDER_EXTERNAL_HOSTNAME'
+    )
+
+    if render_hostname:
+        ALLOWED_HOSTS.append(render_hostname)
+
+        CSRF_TRUSTED_ORIGINS = [
+            f'https://{render_hostname}'
+        ]
+
+    SECURE_PROXY_SSL_HEADER = (
+        'HTTP_X_FORWARDED_PROTO',
+        'https'
+    )
+
+    SESSION_COOKIE_SECURE = True
+
+    CSRF_COOKIE_SECURE = True
+
+    SECURE_SSL_REDIRECT = True
